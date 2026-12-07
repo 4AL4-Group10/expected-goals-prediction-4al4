@@ -2,17 +2,21 @@
 
 Predict the probability that a shot results in a goal using StatsBomb shot
 location, technique, body part, pressure, and defensive positioning.
-The active implementation is in `progress-report/`.
+Shared project code is in `src/`. All generated models, plots, and results
+are saved under `artifacts/`.
 
 ## Project files
 
-- `progress-report/data_processing.py`: combine raw match JSON files into cleaned shot records and construct model features.
-- `progress-report/models.py`: manual NumPy logistic regression and majority/constant-probability baselines.
-- `progress-report/train.py`: match-based splitting, random hyperparameter search, validation comparison, and saving.
+- `src/data_processing.py`: combine raw match JSON files into cleaned shot records and construct model features.
+- `src/models.py`: logistic regression, baselines, and the PyTorch feedforward network.
+- `src/train_logistic.py`: match-based splitting, logistic-regression hyperparameter search, validation comparison, and saving.
+- `src/train_neural.py`: neural-network hyperparameter search, validation-based early stopping, and saving.
+- `src/evaluate.py`: final test evaluation for logistic regression and its baselines.
 - `requirements.txt`: Python dependencies.
 
-The root-level `data_pipeline.py` and `train_alt.py` are alternative/older scripts;
-use the commands below for the progress report.
+Run commands from the repository root. Both training scripts use the same
+match-level train/validation/test split. The neural-network search uses the
+validation split to select settings and leaves test evaluation for a later step.
 
 ## Setup
 
@@ -61,7 +65,7 @@ data/open-data/data/matches/<competition_id>/<season_id>.json
 Run preprocessing:
 
 ```bash
-python progress-report/data_processing.py
+python src/data_processing.py
 ```
 
 This writes `data/processed/shots.csv` and `pipeline_report.json`.
@@ -78,7 +82,7 @@ Match/event IDs, outcome, and StatsBomb xG are excluded from model inputs.
 Default run:
 
 ```bash
-python progress-report/train.py
+python src/train_logistic.py
 ```
 
 Defaults: 10 random-search trials, 100 epochs per trial, learning rate sampled
@@ -88,16 +92,17 @@ and seed 42. The implementation runs on the CPU, not the GPU.
 The recorded 20-trial experiment used this WSL/Bash command:
 
 ```bash
-python -u progress-report/train.py \
+mkdir -p artifacts
+python -u src/train_logistic.py \
   --learning-rate-range 0.0001 0.1 \
   --batch-sizes 32 64 128 256 512 1024 \
   --n-trials 20 \
   --epochs 100 \
-  2>&1 | tee training_run.log
+  2>&1 | tee artifacts/logistic_training_run.log
 ```
 
 For PowerShell, put the arguments on one line instead of using Bash's `\`.
-Use `python progress-report/train.py --help` for available arguments.
+Use `python src/train_logistic.py --help` for available arguments.
 
 Matches are split approximately 70/15/15 into training, validation, and test
 sets. All shots from one match stay together. The recorded split contains
@@ -121,6 +126,7 @@ contributor's laptop; runtime varies by environment.
 | Majority class | 3.025423 | 3.016689 |
 | Constant training goal probability | 0.345455 | 0.344793 |
 | Selected logistic regression | 0.269440 | 0.266354 |
+| Selected neural network | 0.263856 | 0.264268 |
 | Supplied StatsBomb xG | ? | 0.264980 |
 
 Lower loss is better. Logistic regression reduces validation loss by about
@@ -133,20 +139,20 @@ Blank hyperparameters for baselines mean they are not applicable.
 
 ## Saved outputs
 
-After the search completes, `progress-report/artifacts/` contains:
+After the logistic search completes, `artifacts/` contains:
 
 - `logistic_regression.joblib`: selected fitted model, including scaling and loss history.
 - `majority.joblib`, `constant_probability.joblib`: fitted baseline models.
-- `search_results.csv`: all trial settings and training/validation losses, sorted by validation loss.
-- `baseline_comparison.csv`: baseline, selected model, and StatsBomb comparisons.
-- `splits.csv`: one train/validation/test assignment per match.
-- `training_config.json`: selected settings and ordered feature names.
-- `training_loss.png`: selected model's training cross-entropy by epoch (when Matplotlib is available).
+- `logistic_search_results.csv`: all trial settings and training/validation losses, sorted by validation loss.
+- `logistic_baseline_comparison.csv`: baseline, selected model, and StatsBomb comparisons.
+- `logistic_splits.csv`: one train/validation/test assignment per match.
+- `logistic_training_config.json`: selected settings and ordered feature names.
+- `logistic_training_loss.png`: selected model's training cross-entropy by epoch (when Matplotlib is available).
 
-Runs use the same output directory by default and overwrite matching outputs.
-Use `--output progress-report/artifacts/experiment_name` to keep runs separate.
+Repeated runs overwrite matching model files in `artifacts/`. Logistic and
+neural outputs use model-specific names to avoid collisions.
 
-For evaluation, make `progress-report/` importable before loading the custom
+For evaluation, make `src/` importable before loading the custom
 models with `joblib`. Feed raw features from `build_feature_matrix()` in the
 saved feature order to `model.predict_probability(X)`; scaling is internal.
 `model.predict(X, threshold=0.5)` produces binary labels. Tune thresholds on
@@ -156,16 +162,52 @@ Downloaded/processed data, virtual environments, logs, and generated artifacts
 are excluded by `.gitignore`; rerun the commands to regenerate them.
 The result summary above remains in version control.
 
+## Train the neural network
+
+Run the neural-network hyperparameter search from the repository root:
+
+```bash
+mkdir -p artifacts
+python -u src/train_neural.py \
+  --learning-rate-range 0.0001 0.01 \
+  --batch-sizes 128 256 512 \
+  --n-trials 10 \
+  --epochs 100 \
+  --patience 10 \
+  2>&1 | tee artifacts/neural_training_run.log
+```
+
+By default, the search tries hidden-layer layouts `(32,)`, `(32, 16)`, and
+`(64, 32)`. To search one chosen layout while still tuning learning rate and
+batch size, add `--neurons-per-layer 64 32`. Outputs are saved in
+`artifacts/` with `neural_` filename prefixes; the test split is not evaluated by
+this training script.
+
+The recorded 10-trial search selected trial 9: one hidden layer with 32 neurons,
+learning rate 0.0012857886092104667, and batch size 512. Its lowest validation
+cross-entropy was **0.264268** at epoch 20. For comparison, the recorded
+logistic-regression and StatsBomb validation losses were **0.266354** and
+**0.264980**. This is a small validation improvement; the neural network has
+not yet been evaluated on the held-out test split.
+
+The neural run saves `neural_model.pt`, `neural_scaler.pkl`,
+`neural_search_results.csv`, `neural_training_config.json`,
+`neural_training_history.csv`, `neural_training_loss.png`, and
+`neural_splits.csv`. The command above also saves `neural_training_run.log`.
+
+For Windows PowerShell, enter the command on one line or use PowerShell's
+backtick for line continuation.
+
 ## Final Evaluation on Test Set
 
 Before evaluating the test set, ensure pre processing is complete and the training 
-stage is complete. The progress-report/artifacts directory must be populated
+stage is complete. The `artifacts/` directory must be populated
 accordingly. To run the evaluation:
 
 Default run:
 
 ```bash
-python progress-report/evaluate.py
+python src/evaluate.py
 ```
 
 This tests the trained logistic regression model side by side with all of the 
@@ -216,12 +258,12 @@ This is shown by its similar cross entropy loss, Brier Score, ROC AUC Score, and
 
 ## Saved outputs
 
-After the evaluation completes, `progress-report/eval_results/` contains:
+After the evaluation completes, `artifacts/` also contains:
 
-- `test_set_model_evaluations.csv`: all evaluated scores and loss functions for the trained LR and baseline models.
-- `lr_improvement_percentage_wrt_baseline.csv`: all improvement percentages for the trained LR model with respect to each baseline.
-- `uniform_datapoints_calibration_curve.png`: calibration curves when evaluating the test set with the trained LR model and StatsBomb Baseline compared to a perfect predictor. Uses 25 bins, with bins spaced uniformly across probabilities from 0 to 1. 
-- `quantile_datapoints_calibration_curve.png`: calibration curves when evaluating the test set with the trained LR model and StatsBomb Baseline compared to a perfect predictor. Uses 25 bins, with quantile bin spacing. This means the data points were sorted and assigned to evenly sized bins in ascending order.   
+- `logistic_test_set_model_evaluations.csv`: all evaluated scores and loss functions for the trained LR and baseline models.
+- `logistic_improvement_percentage_wrt_baseline.csv`: all improvement percentages for the trained LR model with respect to each baseline.
+- `logistic_uniform_datapoints_calibration_curve.png`: calibration curves when evaluating the test set with the trained LR model and StatsBomb Baseline compared to a perfect predictor. Uses 25 bins, with bins spaced uniformly across probabilities from 0 to 1.
+- `logistic_quantile_datapoints_calibration_curve.png`: calibration curves when evaluating the test set with the trained LR model and StatsBomb Baseline compared to a perfect predictor. Uses 25 bins, with quantile bin spacing. This means the data points were sorted and assigned to evenly sized bins in ascending order.
 
 ## Data credit
 

@@ -8,8 +8,7 @@
 .ipynb_checkpoints/
 
 # Downloaded data, processed datasets, models, and generated results
-/data/
-/progress-report/artifacts/
+data/
 /artifacts/
 /eval_results/
 *.joblib
