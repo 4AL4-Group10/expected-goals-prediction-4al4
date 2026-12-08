@@ -13,6 +13,7 @@ from data_processing import FLAG_COLUMNS, CATEGORY_OPTIONS, NUMBER_COLUMNS, OUT_
 from models import LogisticRegression, make_baselines
 
 HERE = Path(__file__).resolve().parent
+PROJECT_ROOT = HERE.parent
 
 def load_data(path):
     df = pd.read_csv(path)
@@ -106,10 +107,10 @@ def save_results(output, models, leaderboard, df, labels, features, results):
     for name, model in models.items():
         joblib.dump(model, output / f"{name}.joblib")
 
-    leaderboard.to_csv(output / "search_results.csv", index=False)
-    results.to_csv(output / "baseline_comparison.csv", index=False)
+    leaderboard.to_csv(output / "logistic_search_results.csv", index=False)
+    results.to_csv(output / "logistic_baseline_comparison.csv", index=False)
     splits = df[["match_id"]].assign(split=labels).drop_duplicates()
-    splits.to_csv(output / "splits.csv", index=False)
+    splits.to_csv(output / "logistic_splits.csv", index=False)
 
     best = models["logistic_regression"]
     config = {
@@ -119,7 +120,7 @@ def save_results(output, models, leaderboard, df, labels, features, results):
         "seed": best.seed,
         "features": list(features),
     }
-    with open(output / "training_config.json", "w", encoding="utf-8") as file:
+    with open(output / "logistic_training_config.json", "w", encoding="utf-8") as file:
         json.dump(config, file, indent=2)
 
 # 6. Plot the selected model's learning curve, as in Tutorial 3.
@@ -137,13 +138,13 @@ def plot_training_loss(model, output):
     ax.set_ylabel("Training cross-entropy")
     ax.set_title("Logistic regression training loss")
     fig.tight_layout()
-    fig.savefig(output / "training_loss.png", dpi=150)
+    fig.savefig(output / "logistic_training_loss.png", dpi=150)
     plt.close(fig)
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path(OUT_DIR) / "shots.csv")
-    parser.add_argument("--output", type=Path, default=HERE / "artifacts")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "artifacts")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-trials", type=int, default=10)
     parser.add_argument("--learning-rate-range", type=float, nargs=2, default=[0.001, 0.1], metavar=("MIN", "MAX"))

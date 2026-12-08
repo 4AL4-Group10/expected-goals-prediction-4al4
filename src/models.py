@@ -1,5 +1,6 @@
 """Logistic Regression following Tutorial 3."""
 import numpy as np
+import torch.nn as nn
 
 class LogisticRegression:
     def __init__(self, learning_rate=0.01, epochs=100, batch_size=256, seed=42):
@@ -63,6 +64,28 @@ class LogisticRegression:
 
     def predict(self, X, threshold=0.5):
         return (self.predict_probability(X) >= threshold).astype(int)
+
+class FeedForwardNet(nn.Module):
+    def __init__(self, input_size, neurons_per_layer=(32, 16)):
+        super(FeedForwardNet, self).__init__()
+
+        if not neurons_per_layer:
+            raise ValueError("Provide at least one hidden layer")
+
+        self.hidden_layers = nn.ModuleList()
+        previous_size = input_size
+        for neurons in neurons_per_layer:
+            self.hidden_layers.append(nn.Linear(previous_size, neurons))
+            previous_size = neurons
+
+        self.relu = nn.ReLU()
+        self.fc_out = nn.Linear(previous_size, 1)
+
+    def forward(self, x):
+        for layer in self.hidden_layers:
+            x = self.relu(layer(x))
+        x = self.fc_out(x)
+        return x
 
 class ConstantBaseline:
     def __init__(self, majority=False):

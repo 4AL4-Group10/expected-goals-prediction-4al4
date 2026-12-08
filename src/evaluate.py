@@ -8,9 +8,10 @@ import matplotlib.pyplot as plt
 from sklearn.calibration import calibration_curve
 import os
 
-ARTIFACTS = Path(__file__).resolve().parent / "artifacts"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ARTIFACTS = PROJECT_ROOT / "artifacts"
 
-EVAL_RESULTS = Path(__file__).resolve().parent / "eval_results"
+EVAL_RESULTS = ARTIFACTS
 
 LR = "logistic_regression"
 MAJORITY = "majority"
@@ -23,7 +24,7 @@ def recover_test_set():
     X, y = build_feature_matrix(df)
 
     # Based on exported splits, recreate the train/test/validation split
-    splits = pd.read_csv(ARTIFACTS / "splits.csv")
+    splits = pd.read_csv(ARTIFACTS / "logistic_splits.csv")
     split_map = splits.drop_duplicates("match_id").set_index("match_id")["split"]
 
     # Get just test rows. Also get statsbomb xg to use as another baseline
@@ -174,7 +175,7 @@ def plot_calibration_curve(X_test, y_test, lr_model, statsbomb_xg):
     plt.title("Calibration Curve (25 bins, Uniform Strategy)")
     plt.legend()
     plt.grid(True)
-    plt.savefig(EVAL_RESULTS/"uniform_datapoints_calibration_curve.png", dpi=300, bbox_inches="tight")
+    plt.savefig(EVAL_RESULTS/"logistic_uniform_datapoints_calibration_curve.png", dpi=300, bbox_inches="tight")
 
     # calibration curve for 25 bins, quantile strategy - each bin has ~same number of data points
     actual_bin_goal_fraction_lr_qu, mean_pred_xg_lr_qu = calibration_curve_general(y_test, y_pred_lr,"quantile")
@@ -204,7 +205,7 @@ def plot_calibration_curve(X_test, y_test, lr_model, statsbomb_xg):
     plt.title("Calibration Curve (25 bins, Quantile Strategy)")
     plt.legend()
     plt.grid(True)
-    plt.savefig(EVAL_RESULTS / "quantile_datapoints_calibration_curve.png", dpi=300, bbox_inches="tight")
+    plt.savefig(EVAL_RESULTS / "logistic_quantile_datapoints_calibration_curve.png", dpi=300, bbox_inches="tight")
 
 
 def calibration_curve_general(y_test, y_pred, strategy="uniform"):
@@ -244,7 +245,7 @@ def main():
         "ROC-AUC Score": auc_results.values()
     })
 
-    loss_df.to_csv(os.path.join(EVAL_RESULTS, "test_set_model_evaluations.csv"),index=False)
+    loss_df.to_csv(os.path.join(EVAL_RESULTS, "logistic_test_set_model_evaluations.csv"),index=False)
 
     improvements_df = pd.DataFrame({
         "Baseline Name": ce_improvements.keys(),
@@ -252,7 +253,7 @@ def main():
         "Brier Score Improvement (%) wrt Baseline": brier_improvements.values()
     })
 
-    improvements_df.to_csv(os.path.join(EVAL_RESULTS, "lr_improvement_percentage_wrt_baseline.csv"),index=False)
+    improvements_df.to_csv(os.path.join(EVAL_RESULTS, "logistic_improvement_percentage_wrt_baseline.csv"),index=False)
 
 if __name__ == "__main__":
     main()
