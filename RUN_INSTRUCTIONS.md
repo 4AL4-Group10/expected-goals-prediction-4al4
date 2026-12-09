@@ -54,13 +54,7 @@ python -u src/train_logistic.py \
 ```
 
 This saves the selected model and baseline comparison in `artifacts/` using
-`logistic_` filenames. Run its final test evaluation only after training:
-
-```bash
-python src/evaluate.py
-```
-
-Test evaluation outputs are also written to `artifacts/`.
+`logistic_` filenames. 
 
 ## 4. Train the neural network
 
@@ -84,3 +78,43 @@ split.
 
 In PowerShell, enter each training command on one line, or use the PowerShell
 backtick for line continuation instead of Bash's `\`.
+
+Run its final test evaluation only after training.
+
+## 5. Train the XGBoost Model
+
+```bash
+python -u src/train_xgboost.py \
+  --learning-rate-range 0.001 0.2 \
+  --max-depth 2 3 4 5 6 7 8 \
+  --min-child-weight 1 3 5 7 10 \
+  --subsample 0.7 1.0 \
+  --colsample-bytree 0.7 1.0 \
+  --reg-lambda 0.1 10.0 \
+  --reg-alpha 0.001 10.0 \
+  --gamma 0.0 5.0 \
+  --n-estimators 2000 \
+  --early-stopping-rounds 50 \
+  --n-trials 10 \
+  2>&1 | tee artifacts/xgboost_training_run.log
+```
+The specified values above are defaults. XGBoost artifacts, including the training/validation loss plot, are saved in `artifacts/` with `xgboost_` filename prefixes. This script uses the same match-level split and selects settings by validation loss; it does not evaluate the test split.
+
+In PowerShell, enter each training command on one line, or use the PowerShell backtick for line continuation instead of Bash's \.
+
+Run its final test evaluation only after training.
+
+
+## 6. Evaluate the Models
+
+```bash
+python src/evaluate.py
+```
+
+Test evaluation outputs are also written to `artifacts/`.
+
+There will be 2 .csv files and 2 plots. The first csv file contains CE Loss, Brier Score, and ROC AUC scores for all models and baselines. The second compares the percent improvement in CE Loss and Brier Score to all of the baselines for each model. The 2 plots are calibration curves; one with uniform strategy and the other with quantile strategy. The file names are respectively:
+* `eval_models_improvement_percentage_wrt_baseline.csv`
+* `eval_models_test_set_model_evaluations.csv`
+* `uniform_datapoints_calibration_curve.png`
+* `quantile_datapoints_calibration_curve.png`
