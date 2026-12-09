@@ -289,6 +289,7 @@ def main():
     # Make output directory for all evaluation artifacts
     os.makedirs(EVAL_RESULTS, exist_ok=True)
 
+    print("Recovering Test Set...", end="\n")
     # Recover the same test data from the train/test/validation split
     X_test, y_test, statsbomb_xg = recover_test_set()
 
@@ -299,6 +300,7 @@ def main():
 
     models = {}
     baselines = {}
+    print("Loading Models...", end="\n")
 
     for model_name in model_names:
         model = load_model(model_name)
@@ -334,15 +336,15 @@ def main():
         {
             "Model Name": model_name,
             **{
-                f"Cross Entropy Improvement (%) wrt {baseline_name}": improvement
-                for baseline_name, improvement in ce_values.items()
+                f"Cross Entropy Improvement (%) wrt {baseline_name}": improvement*100
+                for baseline_name, improvement in ce_improvements[model_name].items()
             },
             **{
-                f"Brier Score Improvement (%) wrt {baseline_name}": improvement
-                for baseline_name, improvement in brier_results.items()
+                f"Brier Score Improvement (%) wrt {baseline_name}": improvement*100
+                for baseline_name, improvement in brier_improvements[model_name].items()
             }
         }
-        for model_name, ce_values in ce_improvements.items()
+        for model_name in model_names
     ])
 
     improvements_df.to_csv(os.path.join(EVAL_RESULTS, "eval_models_improvement_percentage_wrt_baseline.csv"),index=False)
