@@ -321,24 +321,42 @@ The results show that the model our team developed using Logistic Regression yie
   cross-entropy of 0.266, so the model generalizes well to unseen matches. The calibration curves show both models are well calibrated below an xG of 0.3, which
   covers about 92\% of test shots. Above that the curves are noisier since there are few high xG shots.
 
-  \begin{figure}[h]
-    \centering
-    \includegraphics[width=\columnwidth]{uniform_datapoints_calibration_curve.png}
-    \caption{Calibration curve (25 bins, uniform strategy) for logistic regression and StatsBomb xG models against perfect calibration.}
-    \label{fig:uniform-calibration}
-  \end{figure}
 
-\section{Feedback and Plans}
+\section{Error Analysis}
 
-\textbf{Consulted TA:} Shreya
+The errors for each model are examined by looking at the shape of their uniform and quantile calibration curves (See Figures~\ref{fig:uniform-calibration} and \ref{fig:quantile-calibration}).
+  
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\columnwidth]{uniform_datapoints_calibration_curve.png}
+  \caption{Calibration curve (25 bins, uniform strategy) for all 4 implemented models and StatsBomb xG baseline against perfect calibration.}
+  \label{fig:uniform-calibration}
+\end{figure}
 
-The TA discussion was used to discuss the current state of our logistic regression model and our next steps for improving it. To start, we described to her the problem, our feature engineering, and pre-processing steps with reference to related work. She agreed that the set of features we had so far made sense and that LR was a suitable baseline model since we were predicting a probability. 
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\columnwidth]{quantile_datapoints_calibration_curve.png}
+  \caption{Calibration curve (25 bins, quantile strategy) for all 4 implemented models and StatsBomb xG baseline against perfect calibration.}
+  \label{fig:quantile-calibration}
+\end{figure}
 
-Since our dataset also includes the official StatsBomb expected goal prediction, we also showed her our evaluated validation and test set losses for both models. In all cases (e.g. Cross-Entropy Loss, Brier Score, ROC-AUC), our model performed between 0.1 - 1.1 percent worse than the optimized industry standard StatsBomb predictions. Therefore she suggested that it may be difficult to further fine tune this model and it may be a good idea to try a different model to make up the remainder of the loss. She noted that if our research says that professional companies all use XGBoost, it is a good idea for us to try implementing an XGBoost model of our own. Another related study also indicates that MLP performed better than LR during their testing, so we could also try that as well. 
 
-If we still want to stick with the LR model, she suggested that there may be other feature engineering or interesting features we could investigate. For example, instead of just using the feature $distance$, we could also give it a $distance^2$ to represent if it is exponentially harder to score from further away than from close to the net. 
+The uniform curve splits up data into evenly spaced predicted probability buckets, whereas the quantile curve splits them up by the number of data points per bucket. Assuming 100 shots with 25 bins, the first point in a uniform curve plots the average probabilities for all shots assigned 0.00-0.04 xG, whereas the quantile one takes the first 4 ordered data points and plots using their average probabilities. Given a perfect model, the curves would follow the brown dotted calibration line exactly; that is, for each probability bucket, the average expected goal probability would be the same as the proportion of those shots that actually result in goals. 
 
-Moving forward, our plan is to first try some polynomial scaled features to further reduce our loss with the LR model. Since this model is already implemented, it will be reasonably easy to make and test this change. The overall training and evaluation process also took less time than we each anticipated, so for the coming weeks, we intend to try a larger variety of models including XGBoost, Neural Networks, and Random Forest. Most of the pre-processing and evaluation can be directly reused, so we can better focus our efforts on training and testing new models.
+Looking at the uniform curves between the predicted probability range of 0-0.4, all 5 models (4 Trained Models + StatsBomb Baseline) are close to the perfect calibration line. This implies they are generally reasonable predictions, and all models are good at predicting xG within this range. However, at higher probability ranges, the models become more erratic. This behaviour can be justified using the quantile graph: since 24 of the 25 bins appear below 0.4 xG, it implies that about 96% of chances within the data are below this figure. This means that just 4% of the data is being used for those high xG chances, leading to sparse training at these ranges, and higher sensitivity to individual points. 
+
+From the uniform curves, it can be observed that at lower ranges (0-0.4 xG), LR and Neural Networks perform the best and show the most consistent calibration. This is likely due to a greater reliance on linearly predictable features like distance and angle. However at higher ranges, LR performs much worse while Neural Networks get slightly worse as well, suggesting there is a much greater dependence on non-linear features instead than there is at lower ranges. 
+
+For low xG predictions, XGBoost and RF deviate a bit more than the earlier models from perfect calibration. This is likely because as XGBoost learns new trees to adjust previous mistakes (at high xG ranges), these weighted adjustments apply to all predictions and might offset the previously well calibrated predictions (at low xG ranges). For RF, some trees may hide features resulting in good calibration at low probabilities, resulting in a slightly worse average prediction. However, the compensation for improving later predictions greatly offsets the minor inaccuracies added at lower ranges. As a result, they are marginally worse than LR and Neural Networks at low xG predictions but significantly better calibrated for higher xG predictions. 
+
+Considering these patterns, a stacked ensemble network of the 4 trained models could improve performance even more. The ensemble would learn weights that bias the predictions of certain models based on varying input conditions (See Figure \ref{fig:stacked-model}). This way it could leverage LR at lower probabilities, prefer the bagging and boosting models at high probabilities, and use the neural network as a strong middleground at all times.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\columnwidth]{4AL3_ProposedNewModel.png}
+  \caption{Proposed stacked model where inputs are fed to all 4 models (LR, Neural Network, XGBoost, RF). Each model outputs its own xG prediction, which are then fed as inputs to a second layer along with the original features. The goal for this layer is to learn a gating network that is a function of the original features. This way, the better model is weighted more depending on the circumstances.}
+  \label{fig:stacked-model}
+\end{figure}
 
 \section*{Team Contributions}
 
@@ -348,7 +366,7 @@ Moving forward, our plan is to first try some polynomial scaled features to furt
 \noindent \textbf{Ali Zia (ziam8):} Completed the Dataset and Results and Evaluations sections of the report and implemented the data preprocessing code.
 
 \vspace{0.5em}
-\noindent \textbf{Gurmanjot Minhas (minhag7):} Completed the Related Work, Features, and Feedback and Plans sections of the report. I implemented the evaluation code to compute cross entropy loss, brier scores, ROC-AUC scores, and a calibration curve for our model and each baseline.
+\noindent \textbf{Gurmanjot Minhas (minhag7):} Completed the Related Work, Features, and Error Analysis sections of the report. I implemented the evaluation code to compute cross entropy loss, brier scores, ROC-AUC scores, and a calibration curve for our models and each baseline. I also wrote code to train the XGBoost model. 
 
 % Bibliography entries for the entire Anthology, followed by custom entries
 %\bibliography{custom,anthology-overleaf-1,anthology-overleaf-2}
