@@ -1,6 +1,8 @@
 """Logistic Regression following Tutorial 3."""
 import numpy as np
+import pandas as pd
 import torch.nn as nn
+from sklearn.ensemble import RandomForestClassifier
 
 class LogisticRegression:
     def __init__(self, learning_rate=0.01, epochs=100, batch_size=256, seed=42):
@@ -86,6 +88,45 @@ class FeedForwardNet(nn.Module):
             x = self.relu(layer(x))
         x = self.fc_out(x)
         return x
+
+class RandomForestModel:
+    # Wraps scikit-learn's random forest so it has the same methods as the other models
+    def __init__(self, n_estimators=300, max_depth=None, min_samples_leaf=1, max_features="sqrt", seed=42):
+        self.n_estimators = n_estimators
+        self.max_depth = max_depth
+        self.min_samples_leaf = min_samples_leaf
+        self.max_features = max_features
+        self.seed = seed
+        self.forest = None
+
+    def fit(self, X, y):
+        # Trees split on raw values, so no feature scaling is needed
+        self.forest = RandomForestClassifier(
+            n_estimators=self.n_estimators,
+            max_depth=self.max_depth,
+            min_samples_leaf=self.min_samples_leaf,
+            max_features=self.max_features,
+            random_state=self.seed,
+            n_jobs=-1,
+        )
+        self.forest.fit(np.asarray(X, dtype=float), np.asarray(y))
+        return self
+
+    def predict_probability(self, X):
+        # Column 1 is the probability of a goal
+        return self.forest.predict_proba(np.asarray(X, dtype=float))[:, 1]
+
+    def predict(self, X, threshold=0.5):
+        return (self.predict_probability(X) >= threshold).astype(int)
+
+    def cross_entropy(self, X, y):
+        # A leaf with only goals or only misses gives a probability of exactly 0 or 1, so clip to keep log finite
+        p = np.clip(self.predict_probability(X), 1e-12, 1 - 1e-12)
+        y = np.asarray(y)
+        return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+    def feature_importances(self, feature_names):
+        return pd.Series(self.forest.feature_importances_, index=feature_names).sort_values(ascending=False)
 
 class ConstantBaseline:
     def __init__(self, majority=False):

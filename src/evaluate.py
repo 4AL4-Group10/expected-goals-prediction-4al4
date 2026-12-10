@@ -7,6 +7,9 @@ from sklearn.metrics import roc_auc_score
 import matplotlib.pyplot as plt
 from sklearn.calibration import calibration_curve
 import os
+import json
+import torch
+from models import FeedForwardNet
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS = PROJECT_ROOT / "artifacts"
@@ -15,8 +18,8 @@ EVAL_RESULTS = ARTIFACTS
 
 LR = "logistic_regression"
 XGBOOST = "xgboost"
-# CODE HERE: Neural net joblib filename constant w/o .joblib
-# CODE HERE: RF joblib filename constant w/o .joblib
+NEURAL_NET = "neural_network"
+RANDOM_FOREST = "random_forest"
 MAJORITY = "majority"
 CONST_PROB = "constant_probability"
 STATSBOMB = "statsbomb"
@@ -38,7 +41,27 @@ def recover_test_set():
 
     return X_test, y_test, statsbomb_xg
 
+# The neural network is saved as PyTorch weights plus a scaler instead of a .joblib file,
+# so this wraps it to give it the same predict_probability method as the other models
+class NeuralNetPredictor:
+    def __init__(self, folder):
+        config = json.loads((folder / "neural_training_config.json").read_text())
+        self.scaler = pd.read_pickle(folder / "neural_scaler.pkl")
+        self.net = FeedForwardNet(self.scaler.n_features_in_, neurons_per_layer=tuple(config["neurons_per_layer"]))
+        self.net.load_state_dict(torch.load(folder / "neural_model.pt", map_location="cpu"))
+        self.net.eval()
+
+    def predict_probability(self, X):
+        X_scaled = self.scaler.transform(X).astype(np.float32)
+        with torch.no_grad():
+            return torch.sigmoid(self.net(torch.tensor(X_scaled))).numpy().ravel()
+
 def load_model(model_name):
+    if model_name == NEURAL_NET:
+        if not (ARTIFACTS / "neural_model.pt").exists():
+            print(f"Model not found: {ARTIFACTS / 'neural_model.pt'}")
+            return None
+        return NeuralNetPredictor(ARTIFACTS)
     model_path = ARTIFACTS / f"{model_name}.joblib"
     try:
         model = joblib.load(model_path)
@@ -294,8 +317,7 @@ def main():
     X_test, y_test, statsbomb_xg = recover_test_set()
 
     # Load the trained model and baselines
-    # CODE HERE: ADD YOUR MODEL NAME TO model_names
-    model_names = [LR, XGBOOST]
+    model_names = [LR, NEURAL_NET, RANDOM_FOREST, XGBOOST]
     baseline_names = [MAJORITY, CONST_PROB]
 
     models = {}
