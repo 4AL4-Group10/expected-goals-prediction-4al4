@@ -239,7 +239,7 @@ contributor's laptop; runtime varies by environment.
 | Majority class | 3.025423 | 3.016689 |
 | Constant training goal probability | 0.345455 | 0.344793 |
 | Selected logistic regression | 0.269440 | 0.266354 |
-| Selected neural network | 0.263856 | 0.264268 |
+| Selected neural network | 0.264061 | 0.264268 |
 | Selected XGBoost | 0.256809 | 0.263035 |
 | Supplied StatsBomb xG | ? | 0.264980 |
 
