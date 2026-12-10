@@ -1,0 +1,366 @@
+\documentclass[11pt]{article}
+
+% Change "review" to "final" to generate the final (sometimes called camera-ready) version.
+% Change to "preprint" to generate a non-anonymous version with page numbers.
+\usepackage[]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+
+% For proper rendering and hyphenation of words containing Latin characters (including in bib files)
+\usepackage[T1]{fontenc}
+% For Vietnamese characters
+% \usepackage[T5]{fontenc}
+% See https://www.latex-project.org/help/documentation/encguide.pdf for other character sets
+
+% This assumes your files are encoded as UTF8
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{tabularx}
+
+% If the title and author information does not fit in the area allocated, uncomment the following
+%
+%\setlength\titlebox{<dim>}
+%
+% and set <dim> to something 5cm or larger.
+
+\title{Group 10 Final Report:\\Expected Goals (xG) Prediction in Soccer}
+
+
+\author{Ali Zia, Andrew Habib, Gurmanjot Minhas \\
+  \texttt{\{ziam8,habiba21,minhag7\}@mcmaster.ca} }
+
+%\author{
+%  \textbf{First Author\textsuperscript{1}},
+%  \textbf{Second Author\textsuperscript{1,2}},
+%  \textbf{Third T. Author\textsuperscript{1}},
+%  \textbf{Fourth Author\textsuperscript{1}},
+%\\
+%  \textbf{Fifth Author\textsuperscript{1,2}},
+%  \textbf{Sixth Author\textsuperscript{1}},
+%  \textbf{Seventh Author\textsuperscript{1}},
+%  \textbf{Eighth Author \textsuperscript{1,2,3,4}},
+%\\
+%  \textbf{Ninth Author\textsuperscript{1}},
+%  \textbf{Tenth Author\textsuperscript{1}},
+%  \textbf{Eleventh E. Author\textsuperscript{1,2,3,4,5}},
+%  \textbf{Twelfth Author\textsuperscript{1}},
+%\\
+%  \textbf{Thirteenth Author\textsuperscript{3}},
+%  \textbf{Fourteenth F. Author\textsuperscript{2,4}},
+%  \textbf{Fifteenth Author\textsuperscript{1}},
+%  \textbf{Sixteenth Author\textsuperscript{1}},
+%\\
+%  \textbf{Seventeenth S. Author\textsuperscript{4,5}},
+%  \textbf{Eighteenth Author\textsuperscript{3,4}},
+%  \textbf{Nineteenth N. Author\textsuperscript{2,5}},
+%  \textbf{Twentieth Author\textsuperscript{1}}
+%\\
+%\\
+%  \textsuperscript{1}Affiliation 1,
+%  \textsuperscript{2}Affiliation 2,
+%  \textsuperscript{3}Affiliation 3,
+%  \textsuperscript{4}Affiliation 4,
+%  \textsuperscript{5}Affiliation 5
+%\\
+%  \small{
+%    \textbf{Correspondence:} \href{mailto:email@domain}{email@domain}
+%  }
+%}
+
+\begin{document}
+\maketitle
+% \begin{abstract}
+% \end{abstract}
+
+\section{Introduction}
+
+% Here, write a brief introduction to the problem you are solving. This can be adapted from your problem description and motivation from the original proposal. This should be around 0.25-0.5 pages.
+
+Expected Goals (xG) is a frequently studied metric in the realm of modern soccer analytics utilized by various teams, sports analysts, and commentators to evaluate the quality of a scoring chance independent of the observed outcome. It predicts the probability of a shot in a soccer match resulting in a goal given the surrounding context used as features (examples include location, distance to goal, shooting angle, shot type, body part, technique, nearby opponents). This estimation can support analysis of team performance, player finishing, and defensive vulnerabilities while influencing future team strategies.
+
+The xG prediction problem falls under binary classification where each shot is labelled as one of two classes using the single-label approach (goal or non-goal). Rather than purely focusing on the predicted class, the objective is to produce a value depicting the probability of scoring between 0-100 percent based on qualitative and quantitative features. Given a threshold such as 50 percent, one can predict if it is a goal or not.
+
+The most significant challenge in this problem is that most of the dataset is labelled as no goal so a classifier predicting no goal can achieve a very high accuracy without truly evaluating chance quality. For instance, while two shots may have similar distances and angles, they can yield a different outcome due to the defender's position.
+
+For this report, logistic regression, a feedforward neural network, XGBoost, and random forest models were implemented to relate shot characteristics to scoring probability. The best models are selected using validation data, then compared to simple baselines Majority and Constant (0\% for every shot and predicts the average of goal labels in training data respectively) as well as the xG probabilities given by StatsBomb using Cross-entropy, Brier score, ROC-AUC, and calibration using unseen data. This helps determine where models make errors and whether more complex models improve on logistic regression.
+
+\section{Related Work}
+
+Existing xG predictors typically use XGBoost models to make precise predictions for categorical factors (e.g. was a shot using the foot or head, was it off a dribble or first time, etc) \citep{StatsBombGlossary, Whitmore2023}. The most popular of such models include Opta and StatsBomb, which are used by the top professional teams worldwide. This makes them effective baselines to evaluate our model. 
+
+Related works establish a consistent baseline feature set: shot position, shot type (e.g. first time, off dribble, etc), and body part, \citep{Fairchild2018, Bandara2024, Appiah2026}. One study compared an LR model with no feature engineering with an RF model that additionally computes the shot distance, angle, and defensive coverage \citep{Bandara2024}. A second study uses these metrics to evaluate defensive and offensive efficiency \citep{Fairchild2018}, with another investigating the improvement when iteratively including more of these baseline features during training \citep{Appiah2026}. All three studies agree that the shot position and shot angle are the most important features overall \citep{Fairchild2018,Bandara2024,Appiah2026}. 
+
+A fourth study tested the importance of non-baseline features like the gameweek, age of the shooter, match attendance, match importance and team form \citep{Mead2023}. They designed 5 ML models and found that the most consistent models across the top 5 European soccer leagues were (in order): XGBoost, MLP, LR, RF, and ADABoost \citep{Mead2023}. Of the 27 total features (10 baseline, 17 non-baseline), 6 out of the top 10 most significant were non-baseline features \citep{Mead2023} that we could consider for our model. 
+
+A different approach to predicting xG is to analyze the possible sequence of events leading to a shot instead of the shot itself. One of these studies created a system for analyzing how each play increases or decreases the probability of scoring a goal \citep{Decroos2019}. Therefore, the model takes in a game state and based on the previous events, it predicts how likely that state is to result in a goal \citep{Decroos2019}. 
+
+
+%Here, talk about the related work you encountered for your approach. Cite at least 5 references. Refer to item 2. No one has done exactly your task? Write about the most similar thing you can find. This should be around 0.25-0.5 pages.
+
+
+\section{Dataset}
+% You should write about your dataset here, following the guidelines regarding item 1. This section may be 0.5-1 pages. Depending on your specific dataset, you may want to include subsections for the preprocessing, annotation, etc.
+\subsection{StatsBomb Open Data}
+The dataset used in this project is \href{https://github.com/hudl/open-data}{StatsBomb Open Data} which is a free public collection of soccer event data hosted on GitHub. The dataset was collected via StatsBomb analysts going through match footage and tagging every action involving the ball (i.e. what happened, where it happened on the pitch and when it happened). Each match is stored as its own JSON file exported from the StatsBomb API. The data extraction process did not require web scraping or API access as the data is openly available. As a result, we cloned the repository directly and use the data under the StatsBomb Public Data User Agreement.
+The current release of the dataset has 4,235 matches. These matches come from 24 men's and women's competitions, including the top five European leagues, international tournaments and the FA Women's Super League.
+
+\subsection{Labelling}
+Each match file has around 3,500 events, with only roughly around 25 of them being shots. Every shot comes with an outcome recorded by StatsBomb, which can be Off Target, Blocked, Saved, Goal, Wayward, Post, Saved Off Target, or Saved to Post. We turned these outcomes into a binary label called \texttt{is\_goal}, which is 1 when the outcome is Goal and 0 for everything else. For the labelling process no manual annotation was done or needed as the labels come straight from what actually happened to each shot.
+
+\subsection{Preprocessing}
+Our preprocessing script \texttt{data\_processing.py} goes through every match file and pulls out all 108,281 shots into a single table, with one row per shot. We removed 363 penalty shoot-out attempts because they are not part of regular play and so do not actually count towards the final score of the game. We also removed 7 shots that had a recorded location outside the $120\times80$ yard pitch. The resulting preprocessing left us with 107,911 shots in the final dataset.
+Additionally, StatsBomb only includes true or false details such as \textit{first\_time} when they are true, so any missing value we set to 0. The 1,065 shots without a freeze frame (snapshot of where every player was standing when the shot was taken) are all penalties and a few other frames do not show the goalkeeper. These cases were filled in with fixed values instead of averages so that no information from the test set could carry over into training, and a \texttt{has\_freeze\_frame} flag was added to mark the shots without a freeze frame. Any field that is only known after the ball is struck, like the outcome, where the shot ended up and StatsBomb's own xG value was left out of the model inputs since using it would give away the answer. Finally, the categorical details were one-hot encoded, giving 40 model inputs in total.
+
+\subsection{Properties}
+The final dataset has 107,911 shots. From the cumulative shot data 11,838 shots (11.0\%) are goals. Table~\ref{tab:dataset} shows that the chance of scoring drops quickly as the distance from goal increases and shots with no defender in the way are scored 2.6X as often as shots with at least one defender blocking the path.
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrr}
+    \hline
+    \textbf{Subset} & \textbf{Shots} & \textbf{Goal rate} \\
+    \hline
+    All shots           & 107,911 & 11.0\% \\
+    Open play           & 101,911 & 10.4\% \\
+    Free kick (direct)  & 4,773   & 6.5\%  \\
+    Penalty             & 1,194   & 76.5\% \\
+    \hline
+    Distance $\le$ 6 yd & 3,400   & 44.8\% \\
+    6 to 12 yd          & 24,011  & 20.2\% \\
+    12 to 18 yd         & 25,562  & 12.6\% \\
+    18 to 24 yd         & 23,260  & 5.8\%  \\
+    $>$ 24 yd           & 31,678  & 2.8\%  \\
+    \hline
+    No defender in path & 51,885  & 16.1\% \\
+    $\ge$ 1 defender    & 56,026  & 6.2\%  \\
+    \hline
+  \end{tabular}
+  \caption{\label{tab:dataset}
+    Goal rate by shot type, distance to goal, and whether an outfield defender is standing between the shooter and the goal.}
+\end{table}
+
+\section{Features}
+
+The raw data was available as JSON files in an open Github repository. This repository was cloned and pre-processed into a .csv file that could be loaded and input to our training code. From the raw feature set, each categorical feature was converted into a one hot vector (i.e. \texttt{body\_part}, \texttt{technique}, \texttt{shot\_type}, \texttt{play\_pattern}, \texttt{under\_pressure}). All studies agreed that shot distance and angle were the most important parameters \citep{Fairchild2018, Bandara2024, Appiah2026}. Therefore, feature engineering was done to convert the shot (x,y) coordinates to a distance and an angle. Feature engineering was also done to extract the number of defenders blocking a shot. The dataset provides all nearby players and their positions, so if a player appeared within the triangle between the ball and both goal posts, they were considered to be in the way. The goalkeeper’s distance from the goal was also calculated as a feature to investigate. If they were too close to the goal, they are worse at closing down the shot angle but standing too far leaves the net wide open. Therefore, this feature was also looked into. No feature augmentation was done due to the large size of the dataset. Only shot events were picked out of the available pass, control, dribble, foul, and defensive events since those details do not directly affect the shot. However, future investigations might be done to analyze how these build-up features may affect the goal scoring probability. 
+
+
+\begin{table}[H]
+\centering
+\caption{Features Used in the Logistic Regression Model}
+\label{tab:model_features}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{|l|l|X|}
+\hline
+\textbf{Feature} & \textbf{Encoding} & \textbf{Description} \\ \hline
+
+x & Numeric & Range: 0--120 (pitch coordinate) \\ \hline
+y & Numeric & Range: 0--80 (pitch coordinate) \\ \hline
+distance & Numeric & Distance to goal centre (yards) \\ \hline
+angle & Numeric & Angle between goalposts (radians) \\ \hline
+minute & Numeric & Match minute \\ \hline
+defenders\_in\_way & Numeric & Number of defenders between shooter and goal \\ \hline
+nearest\_opponent\_dist & Numeric & Distance to nearest opponent (yards) \\ \hline
+keeper\_dist\_to\_goal & Numeric & Goalkeeper distance to goal centre (yards) \\ \hline
+
+first\_time & Binary & True/False \\ \hline
+aerial\_won & Binary & True/False \\ \hline
+one\_on\_one & Binary & True/False \\ \hline
+open\_goal & Binary & True/False \\ \hline
+follows\_dribble & Binary & True/False \\ \hline
+under\_pressure & Binary & True/False \\ \hline
+has\_freeze\_frame & Binary & True/False \\ \hline
+
+shot\_type\_* & One-hot & Categories: Open Play, Free Kick, Penalty, Corner, Kick Off \\ \hline
+body\_part\_* & One-hot & Categories: Right Foot, Left Foot, Head, Other \\ \hline
+technique\_* & One-hot & Categories: Normal, Half Volley, Volley, Lob, Overhead Kick, Backheel, Diving Header \\ \hline
+play\_pattern\_* & One-hot & Categories: Regular Play, From Free Kick, From Throw In, From Corner, From Counter, From Goal Kick, From Keeper, From Kick Off, Other \\ \hline
+
+\end{tabularx}
+\end{table}
+
+
+\section{Implementation}
+
+% Describe your model and implementation here. Refer to item 4. This may take around a page.
+
+The implementation stage involved manually implementing a logistic regression model using NumPy and the techniques taught in SFWRENG 4AL3 Tutorial 3 to predict the probability that a soccer shot results in a goal. Each shot observation is represented by the 40 features described in the Features section. The target label is binary, representing goal (\(y=1\)) or no goal (\(y=0\)). Rather than simply returning a class label, the model returns a probability between 0 and 1, representing its expected-goals prediction.
+
+Before training begins, features are standardized using the training-set means and standard deviations, with operations applied element-wise. The same training-set values are used to scale validation inputs. Any zero standard deviation is replaced with 1 to avoid division by zero:
+\[
+\mathbf{x}_{\mathrm{scaled}} = (\mathbf{x} - \boldsymbol{\mu}_{\mathrm{train}})/\boldsymbol{\sigma}_{\mathrm{train}}.
+\]
+
+For an input vector \(\mathbf{x}\), the linear model produces a score, where the sigmoid function maps the value to a probability ranging between 0 and 1:
+\[
+z = \mathbf{w} \cdot \mathbf{x}_{\mathrm{scaled}} + b,
+\]
+\[
+\hat{y}=P(y=1\mid\mathbf{x})=\sigma(z)=\frac{1}{1+e^{-z}},
+\]
+
+\(\mathbf{x}_{\mathrm{scaled}}\) contains the standardized features, \(\mathbf{w}\) is the vector of learned weights, and \(b\) is the learned bias. \(\hat{y}\) represents the predicted probability of a goal, while \(y\) is the actual outcome: 1 meaning goal and 0 meaning non-goal.
+
+The model is trained by minimizing average binary cross-entropy loss. This loss function is useful beyond just evaluating whether a model correctly predicts goal or no goal since it rewards assigning higher probabilities to the correct class. The same implementation is used on both training and validation losses. Training loss measures how well the model fits the training data and influences weights and biases during gradient descent steps while validation loss is used to select the best performing model given a set of hyperparameters. The stable CE implementation was used to avoid overflow errors:
+\[
+\begin{aligned}
+L_{\mathrm{CE}}
+&= -\frac{1}{N}\sum_{i=1}^{N}
+\left[y_i\log(\hat{y}_i)+(1-y_i)\log(1-\hat{y}_i)\right] \\
+&= \frac{1}{N}\sum_{i=1}^{N}
+\left[\log(1+e^{z_i})-y_i z_i\right].
+\end{aligned}
+\]
+
+The model is optimized using mini-batch stochastic gradient descent. At the beginning of each epoch (one pass through the training set), the training observations are shuffled and split into mini-batches. Every training data point is used once per epoch. For each mini-batch, predictions are calculated using the current parameters, and the average cross-entropy gradients are computed following Tutorial 3:
+\[
+\begin{aligned}
+\frac{\partial L_{\mathrm{CE}}(\hat{y}, y)}{\partial w_j}
+&= \frac{1}{n}\sum_{i=1}^{n}
+(\hat{y}^{(i)}-y^{(i)})x_j^{(i)}, \\
+\frac{\partial L_{\mathrm{CE}}(\hat{y}, y)}{\partial b}
+&= \frac{1}{n}\sum_{i=1}^{n}
+(\hat{y}^{(i)}-y^{(i)}).
+\end{aligned}
+\]
+\(n\) is the number of rows in the current mini-batch, and \(x_j^{(i)}\) is the standardized value of feature \(j\) for data point \(i\). Since the model has 40 features, the tutorial's weight gradient is calculated for each weight \(w_j\). The weights and bias are updated after each mini-batch:
+\[
+\begin{aligned}
+w_j &\leftarrow w_j-\eta\frac{\partial L_{\mathrm{CE}}(\hat{y}, y)}{\partial w_j}, \\
+b &\leftarrow b-\eta\frac{\partial L_{\mathrm{CE}}(\hat{y}, y)}{\partial b},
+\end{aligned}
+\]
+where \(\eta\) is the learning rate. The next mini-batch uses these updated parameters. Training cross-entropy is recorded after each epoch to monitor learning. Validation loss is used only to compare different sets of hyperparameters.
+
+A random search with 20 trials over 100 epochs. Learning rates were sampled uniformly in logarithmic space between \(0.0001\) and \(0.1\), and various batch sizes were chosen \(\{32,64,128,256,512,1024\}\). A seed of 42 was used for consistency. The set of hyperparameters that yielded the lowest validation cross-entropy was selected, giving a learning rate of approximately \(0.011198\) and a mini-batch size of 32.
+
+\begingroup
+\setlength{\intextsep}{4pt}
+\begin{figure}[H]
+\centering
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+\includegraphics[width=\columnwidth]{training_loss.png}
+\caption{Training cross-entropy over 100 epochs for the selected logistic regression model.}
+\label{fig:training-loss}
+\end{figure}
+\endgroup
+
+The Logistic Regression model was compared to majority vote which always predicts no goal, constant-probability baseline which predicts based on the full training set's average of binary labels, and the model produced by Statsbomb which uses gradient-boosted decision trees. Note: Statsbomb's validation loss comes from the same CE loss equation where \(\hat{y}_i\) is the Statsbomb xG probability extracted from the dataset, while \(y_i\) is the actual outcome both coming from the validation split.
+
+\begin{table}[H]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrr}
+\hline
+Model/reference & Training CE & Validation CE \\
+\hline
+Logistic regression & 0.269440 & 0.266354 \\
+Majority vote & 3.025423 & 3.016689 \\
+Constant probability & 0.345455 & 0.344793 \\
+StatsBomb xG & --- & 0.264980 \\
+\hline
+\end{tabular}
+}
+\caption{Training and validation cross-entropy losses for the logistic regression, majority-class baseline, constant-probability baseline, and StatsBomb xG.}
+\label{tab:validation-loss}
+\end{table}
+
+The results show that the model our team developed using Logistic Regression yields lower losses than the Majority vote and Constant probability baseline models by 2.750335 and 0.078439 respectively. The model also performs almost as well as Statsbomb's optimized model with a difference of about -0.001374.
+
+ \section{Results and Evaluation}
+  \label{sec:results}
+
+  \subsection{Evaluation Strategy}
+
+  The dataset was split into training, validation and test sets using a 70/15/15 split. The split was done by match, so all shots from the same match end up in the
+  same set. This stops information from the test set leaking into training, since shots from the same match share the same teams and game situation. This gave 75,429
+  training shots, 16,148 validation shots and 16,334 test shots. The validation set was used to choose the hyperparameters and the test set was only used once for
+  the final evaluation. Cross-validation was not used since the validation set is large enough to give a reliable estimate.
+
+  \subsection{Metrics}
+
+  Only around 11\% of shots are goals, so a model that always predicts no goal would already be 89\% accurate. Because of this, accuracy is not used. Instead, we
+  evaluate the predicted probabilities with four metrics. Cross-entropy is the main metric since it is the loss the model is trained on. The Brier score is the
+  average squared difference between the predicted probability and the actual outcome. ROC-AUC measures how well the model ranks goals above non-goals, where 0.5
+  means no better than chance. Calibration curves with 25 bins check whether shots given an xG of 0.3 actually go in about 30\% of the time.
+
+  \subsection{Baselines}
+
+  The majority vote baseline always predicts no goal. The constant-probability baseline gives every shot the goal rate of the training set. We also compare against
+  StatsBomb's own xG values as an industry reference.
+
+  \subsection{Results}
+
+  \begin{table}[h]
+    \centering
+    \small
+    \begin{tabular}{lrrr}
+      \hline
+      \textbf{Model} & \textbf{CE} & \textbf{Brier} & \textbf{AUC} \\
+      \hline
+      Majority vote        & 3.0720 & 0.1112 & 0.5000 \\
+      Constant probability & 0.3490 & 0.0988 & 0.5000 \\
+      Logistic regression  & 0.2704 & 0.0772 & 0.8167 \\
+      StatsBomb xG         & 0.2701 & 0.0764 & 0.8173 \\
+      \hline
+    \end{tabular}
+    \caption{\label{tab:test-results}
+      Test set cross-entropy, Brier score and ROC-AUC for each model.}
+  \end{table}
+
+  As seen in Table~\ref{tab:test-results}, logistic regression clearly beats both baselines. It lowers the cross-entropy by 22.5\% and the Brier score by 21.8\%
+  compared to the constant-probability baseline. Both baselines have an AUC of 0.5000 since they give every shot the same value. Our model is only 0.1\% worse than
+  StatsBomb's xG in cross-entropy and about 1\% worse in Brier score, with a negligible difference AUC of 0.0006. The test cross-entropy of 0.270 is close to the validation
+  cross-entropy of 0.266, so the model generalizes well to unseen matches. The calibration curves show both models are well calibrated below an xG of 0.3, which
+  covers about 92\% of test shots. Above that the curves are noisier since there are few high xG shots.
+
+  \begin{figure}[h]
+    \centering
+    \includegraphics[width=\columnwidth]{uniform_datapoints_calibration_curve.png}
+    \caption{Calibration curve (25 bins, uniform strategy) for logistic regression and StatsBomb xG models against perfect calibration.}
+    \label{fig:uniform-calibration}
+  \end{figure}
+
+\section{Feedback and Plans}
+
+\textbf{Consulted TA:} Shreya
+
+The TA discussion was used to discuss the current state of our logistic regression model and our next steps for improving it. To start, we described to her the problem, our feature engineering, and pre-processing steps with reference to related work. She agreed that the set of features we had so far made sense and that LR was a suitable baseline model since we were predicting a probability. 
+
+Since our dataset also includes the official StatsBomb expected goal prediction, we also showed her our evaluated validation and test set losses for both models. In all cases (e.g. Cross-Entropy Loss, Brier Score, ROC-AUC), our model performed between 0.1 - 1.1 percent worse than the optimized industry standard StatsBomb predictions. Therefore she suggested that it may be difficult to further fine tune this model and it may be a good idea to try a different model to make up the remainder of the loss. She noted that if our research says that professional companies all use XGBoost, it is a good idea for us to try implementing an XGBoost model of our own. Another related study also indicates that MLP performed better than LR during their testing, so we could also try that as well. 
+
+If we still want to stick with the LR model, she suggested that there may be other feature engineering or interesting features we could investigate. For example, instead of just using the feature $distance$, we could also give it a $distance^2$ to represent if it is exponentially harder to score from further away than from close to the net. 
+
+Moving forward, our plan is to first try some polynomial scaled features to further reduce our loss with the LR model. Since this model is already implemented, it will be reasonably easy to make and test this change. The overall training and evaluation process also took less time than we each anticipated, so for the coming weeks, we intend to try a larger variety of models including XGBoost, Neural Networks, and Random Forest. Most of the pre-processing and evaluation can be directly reused, so we can better focus our efforts on training and testing new models.
+
+\section*{Team Contributions}
+
+\textbf{Andrew Habib (habiba21):} Completed the Introduction and Implementation sections of the report and implemented the model and training pipeline while comparing to majority, constant, and StatsBomb baselines.
+
+\vspace{0.5em}
+\noindent \textbf{Ali Zia (ziam8):} Completed the Dataset and Results and Evaluations sections of the report and implemented the data preprocessing code.
+
+\vspace{0.5em}
+\noindent \textbf{Gurmanjot Minhas (minhag7):} Completed the Related Work, Features, and Feedback and Plans sections of the report. I implemented the evaluation code to compute cross entropy loss, brier scores, ROC-AUC scores, and a calibration curve for our model and each baseline.
+
+% Bibliography entries for the entire Anthology, followed by custom entries
+%\bibliography{custom,anthology-overleaf-1,anthology-overleaf-2}
+
+% Custom bibliography entries only
+\bibliography{custom}
+
+% \appendix
+
+% \section{Example Appendix}
+% \label{sec:appendix}
+
+% This is an appendix.
+
+\end{document}
