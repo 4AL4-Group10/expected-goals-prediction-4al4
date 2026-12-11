@@ -72,6 +72,7 @@
 %}
 
 \begin{document}
+\raggedbottom
 \maketitle
 % \begin{abstract}
 % \end{abstract}
@@ -94,7 +95,7 @@ Existing xG predictors typically use XGBoost models to make precise predictions 
 
 Related works establish a consistent baseline feature set: shot position, shot type (e.g. first time, off dribble, etc), and body part, \citep{Fairchild2018, Bandara2024, Appiah2026}. One study compared an LR model with no feature engineering with an RF model that additionally computes the shot distance, angle, and defensive coverage \citep{Bandara2024}. A second study uses these metrics to evaluate defensive and offensive efficiency \citep{Fairchild2018}, with another investigating the improvement when iteratively including more of these baseline features during training \citep{Appiah2026}. All three studies agree that the shot position and shot angle are the most important features overall \citep{Fairchild2018,Bandara2024,Appiah2026}. 
 
-A fourth study tested the importance of non-baseline features like the gameweek, age of the shooter, match attendance, match importance and team form \citep{Mead2023}. They designed 5 ML models and found that the most consistent models across the top 5 European soccer leagues were (in order): XGBoost, MLP, LR, RF, and ADABoost \citep{Mead2023}. Of the 27 total features (10 baseline, 17 non-baseline), 6 out of the top 10 most significant were non-baseline features \citep{Mead2023} that we could consider for our model. 
+A fourth study tested the importance of non-baseline features like the gameweek, age of the shooter, match attendance, match importance and team form \citep{Mead2023}. They designed 5 ML models and found that the most consistent models across the top 5 European soccer leagues were (in order): XGBoost, MLP, LR, RF, and ADABoost \citep{Mead2023}. Of the 27 total features (10 baseline, 17 non-baseline), 6 out of the top 10 most significant were non-baseline features \citep{Mead2023} that we could consider for our model. This study influenced our decision to add XGBoost and a feedforward neural network after the progress report.
 
 A different approach to predicting xG is to analyze the possible sequence of events leading to a shot instead of the shot itself. One of these studies created a system for analyzing how each play increases or decreases the probability of scoring a goal \citep{Decroos2019}. Therefore, the model takes in a game state and based on the previous events, it predicts how likely that state is to result in a goal \citep{Decroos2019}. 
 
@@ -195,7 +196,9 @@ play\_pattern\_* & One-hot & Categories: Regular Play, From Free Kick, From Thro
 
 % Describe your model and implementation here. Refer to item 4. This may take around a page.
 
-The implementation stage involved manually implementing a logistic regression model using NumPy and the techniques taught in SFWRENG 4AL3 Tutorial 3 to predict the probability that a soccer shot results in a goal. Each shot observation is represented by the 40 features described in the Features section. The target label is binary, representing goal (\(y=1\)) or no goal (\(y=0\)). Rather than simply returning a class label, the model returns a probability between 0 and 1, representing its expected-goals prediction.
+\subsection{Logistic Regression}
+
+The first implementation stage involved manually implementing a logistic regression model using NumPy and the techniques taught in SFWRENG 4AL3 Tutorial 3 to predict the probability that a soccer shot results in a goal. Each shot observation is represented by the 40 features described in the Features section. The target label is binary, representing goal (\(y=1\)) or no goal (\(y=0\)). Rather than simply returning a class label, the model returns a probability between 0 and 1, representing its expected-goals prediction.
 
 Before training begins, features are standardized using the training-set means and standard deviations, with operations applied element-wise. The same training-set values are used to scale validation inputs. Any zero standard deviation is replaced with 1 to avoid division by zero:
 \[
@@ -243,7 +246,7 @@ b &\leftarrow b-\eta\frac{\partial L_{\mathrm{CE}}(\hat{y}, y)}{\partial b},
 \]
 where \(\eta\) is the learning rate. The next mini-batch uses these updated parameters. Training cross-entropy is recorded after each epoch to monitor learning. Validation loss is used only to compare different sets of hyperparameters.
 
-A random search with 20 trials over 100 epochs. Learning rates were sampled uniformly in logarithmic space between \(0.0001\) and \(0.1\), and various batch sizes were chosen \(\{32,64,128,256,512,1024\}\). A seed of 42 was used for consistency. The set of hyperparameters that yielded the lowest validation cross-entropy was selected, giving a learning rate of approximately \(0.011198\) and a mini-batch size of 32.
+A random search with 20 trials over 100 epochs was performed. Learning rates were sampled uniformly in logarithmic space between \(0.0001\) and \(0.1\), and various batch sizes were chosen \(\{32,64,128,256,512,1024\}\). A seed of 42 was used for consistency. The set of hyperparameters that yielded the lowest validation cross-entropy was selected, giving a learning rate of approximately \(0.011198\) and a mini-batch size of 32.
 
 \begingroup
 \setlength{\intextsep}{4pt}
@@ -251,13 +254,89 @@ A random search with 20 trials over 100 epochs. Learning rates were sampled unif
 \centering
 \setlength{\abovecaptionskip}{3pt}
 \setlength{\belowcaptionskip}{0pt}
-\includegraphics[width=\columnwidth]{training_loss.png}
+\includegraphics[width=\columnwidth]{logistic_regression_training_loss.png}
 \caption{Training cross-entropy over 100 epochs for the selected logistic regression model.}
 \label{fig:training-loss}
 \end{figure}
 \endgroup
 
-The Logistic Regression model was compared to majority vote which always predicts no goal, constant-probability baseline which predicts based on the full training set's average of binary labels, and the model produced by Statsbomb which uses gradient-boosted decision trees. Note: Statsbomb's validation loss comes from the same CE loss equation where \(\hat{y}_i\) is the Statsbomb xG probability extracted from the dataset, while \(y_i\) is the actual outcome both coming from the validation split.
+\subsection{Feedforward Neural Network}
+
+Next, our group chose to implement a feedforward neural network in PyTorch using techniques taught in SFWRENG 4AL3 Tutorial 6. It uses the same 40 features as logistic regression. Rather than manual scaling, a separate StandardScaler does the same thing by learning feature means and standard deviations from the training set then standardizes across training, validation, and testing data. This is done when the scaler is saved and the same transformations are applied to test shots.
+
+The network takes 40 shot features in the input layer. Each hidden neuron gets the values from the layer before and ReLU sets negative values to zero to introduce non-linearity. When tuning hyperparameters, the following hidden layer architectures were attempted: one hidden layer 32 neurons, two hidden layers with 32 and 16 neurons, and two layers with 64 and 32 neurons. The network chosen has one hidden layer with 32 neurons and one output neuron which is a raw score or logit. At the end, a sigmoid is applied to this score to get an xG probability between 0 and 1.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{neural_architecture.png}
+\caption{Selected neural network with 40 inputs, 32 hidden neurons, and one output logit.}
+\label{fig:neural-architecture}
+\end{figure}
+
+The network was trained using BCEWithLogitsLoss, which calculates BCE from the raw output score and applies the sigmoid internally. For each batch, the network makes predictions and calculates the average loss. PyTorch then uses backpropagation to find how each weight affected that loss. The Adam optimizer uses this information to update the weights. The Adam optimizer was used because it allows more stable training and faster convergence especially when features affect training differently.
+
+A random search was performed with 10 trials over 100 epochs. The three hidden layer architectures mentioned above \(\{(32), (32, 16), (64, 32)\}\) were searched. Learning rates were sampled uniformly in logarithmic space between \(0.0001\) and \(0.01\), and various batch sizes were chosen \(\{128, 256, 512\}\). A seed of 42 was used for consistency. For each trial, training terminated early when validation loss did not improve for 10 epochs in a row. The set of hyperparameters that yielded the lowest validation cross-entropy was selected, giving a learning rate of approximately \(0.001286\) and a batch size of 512 with a hidden layer of 32 for the Neural Network's architecture.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{neural_training_loss.png}
+\caption{Training and validation cross-entropy by epoch for the selected neural network.}
+\label{fig:neural-training-validation-loss}
+\end{figure}
+
+\subsection{XGBoost}
+
+An XGBoost classifier was trained on the same features and training split. It starts with the same prediction for every shot, then XGBoost adds decision trees one at a time, with each new tree improving the prediction from the earlier trees and reducing the loss \citep{ChenGuestrin2016}. Within a tree, a shot data point answers yes or no on selected features, such as distance or angle, going down the tree until it reaches a leaf node whose score is added to the scores from other trees. An example would be that a tree in the next iteration may increase the score for close shots and lower it for shots taken from far distances then checks the new loss before building the next tree. The binary logistic objective applies a sigmoid to the combined score resulting in a goal probability. Regularization was used to keep leaf scores from becoming too large and discouraged splits (adding a yes or no question) that did not reduce the loss much. The training and validation inputs are not standardized for this model.
+
+Following the model shown in \citet{ChenGuestrin2016}, if \(F_0(x)\) is the initial score and \(f_m(x)\) is the contribution of tree \(m\), the prediction after \(M\) trees can be written as
+\begingroup
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\[
+F_M(x)=F_0(x)+\sum_{m=1}^{M} f_m(x), \qquad \hat{y}=\sigma(F_M(x)).
+\]
+\endgroup
+The model uses BCE loss (defined in logistic regression) to measure its predicted probabilities against the goal labels. The loss is recorded on the training and validation data after each boost.
+
+A random search was performed with 10 trials allowing at most 2000 trees per trial and stopping after 50 rounds if the validation loss does not improve further. Learning rates were sampled in logarithmic space from \(0.001\) to \(0.2\). Tree depths were chosen from \(\{2,3,4,5,6,7,8\}\) and minimum child weights from \(\{1,3,5,7,10\}\). Row and feature sampling fractions ranged from \(0.7\) to \(1.0\), L1 penalties from \(0.001\) to \(10\), L2 penalties from \(0.1\) to \(10\), and split penalties from \(0\) to \(5\). A seed of 42 was used for the search. The trial with the lowest validation cross-entropy used depth 5, minimum child weight 3, learning rate \(0.011376\), row fraction \(0.742\), feature fraction \(0.734\), L1 penalty \(0.0766\), L2 penalty \(2.1717\), and split penalty \(2.862\). Its best iteration was 740, with validation cross-entropy \(0.263035\).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{xgboost_training_validation_loss.png}
+\caption{Training and validation cross-entropy by boosting round for the selected XGBoost model.}
+\label{fig:xgboost-training-validation-loss}
+\end{figure}
+
+\subsection{Random Forest}
+
+A random forest model was also trained using the same shot features and match-level split. Unlike XGBoost which adds trees sequentially, it trains many decision trees in parallel on different random samples of data to predict whether a shot is a goal. At each node, a small group of features is selected at random and the tree chooses the best split among them \citep{Breiman2001}. The best split is determined using the Gini impurity criterion by choosing the split that minimizes the weighted impurity of resulting nodes. This is calculated internally in scikit-learn using \(G = 1 - p_0^2 - p_1^2\), where \(p_0\) and \(p_1\) represent the proportions of non-goal and goal observations within a node, respectively. Each tree predicts a goal probability, and the forest averages those probabilities for a final prediction. With \(T\) trees, the prediction is
+\begingroup
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\[
+\hat{y}(x)=\frac{1}{T}\sum_{t=1}^{T}p_t(x).
+\]
+\endgroup
+Like XGBoost, the forest uses feature values without standardization.
+
+A random search over 20 trials was conducted with the number of trees varying from \(\{200,300,500\}\). The following hyperparameters were also tuned: maximum depth from \(\{8,12,16,20,\text{unlimited}\}\), minimum samples per leaf from \(\{5,10,20,50,100\}\), and features considered at each split from \(\{\text{square root},0.3,0.5\}\). A seed of 42 was used for consistency. The forest with the lowest validation cross-entropy was selected.
+
+The forest does not train in epochs and does not use validation-based early stopping. To plot the loss, the predictions of the first tree were averaged followed by the first two trees and this continued until all trees were included. The validation curve levels off while the training loss remains lower.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{rf_training_validation_loss.png}
+\caption{Training and validation cross-entropy as trees are added to the selected random forest.}
+\label{fig:rf-training-validation-loss}
+\end{figure}
+
+\subsection{Validation Comparison}
+
+The selected models were compared to majority vote which always predicts no goal, constant-probability baseline which predicts based on the full training set's average of binary labels, and the model produced by Statsbomb which uses gradient-boosted decision trees. Note: Statsbomb's validation loss comes from the same CE loss equation where \(\hat{y}_i\) is the Statsbomb xG probability extracted from the dataset, while \(y_i\) is the actual outcome both coming from the validation split.
 
 \begin{table}[H]
 \centering
@@ -267,17 +346,20 @@ The Logistic Regression model was compared to majority vote which always predict
 Model/reference & Training CE & Validation CE \\
 \hline
 Logistic regression & 0.269440 & 0.266354 \\
+Feedforward neural network & 0.264061 & 0.264268 \\
+XGBoost & 0.256809 & 0.263035 \\
+Random forest & 0.225006 & 0.264758 \\
 Majority vote & 3.025423 & 3.016689 \\
 Constant probability & 0.345455 & 0.344793 \\
 StatsBomb xG & --- & 0.264980 \\
 \hline
 \end{tabular}
 }
-\caption{Training and validation cross-entropy losses for the logistic regression, majority-class baseline, constant-probability baseline, and StatsBomb xG.}
+\caption{Training and validation cross-entropy losses for the selected models and reference baselines.}
 \label{tab:validation-loss}
 \end{table}
 
-The results show that the model our team developed using Logistic Regression yields lower losses than the Majority vote and Constant probability baseline models by 2.750335 and 0.078439 respectively. The model also performs almost as well as Statsbomb's optimized model with a difference of about -0.001374.
+All four trained models have lower validation cross-entropy than the majority-class and constant-probability baselines. The neural network, XGBoost, and random forest also have slightly lower validation loss than the supplied StatsBomb xG values.
 
 \section{Results and Evaluation}
 \label{sec:results}
@@ -384,7 +466,7 @@ We decided to omit our plan to do the approach for the polynomial features and c
 
 \section*{Team Contributions}
 
-\textbf{Andrew Habib (habiba21):} Completed the Introduction and Implementation sections of the report and implemented the model and training pipeline while comparing to majority, constant, and StatsBomb baselines.
+\textbf{Andrew Habib (habiba21):} Wrote the Introduction and Implementation sections of the report and implemented the logistic regression and neural network models/pipelines, while comparing to majority, constant, and StatsBomb baselines.
 
 \vspace{0.5em}
 \noindent \textbf{Ali Zia (ziam8):} Completed the Dataset and Results and Evaluations sections of the report and implemented the data preprocessing code.

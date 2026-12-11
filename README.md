@@ -11,7 +11,7 @@ are saved under `artifacts/`.
 - `src/models.py`: logistic regression, baselines, and the PyTorch feedforward network.
 - `src/train_logistic.py`: match-based splitting, logistic-regression hyperparameter search, validation comparison, and saving.
 - `src/train_neural.py`: neural-network hyperparameter search, validation-based early stopping, and saving.
-- `src/train_xgboost.py`: xgboost hyperparameter search, validation based boosting rounds, and saving 
+- `src/train_xgboost.py`: xgboost hyperparameter search, validation based boosting rounds, and saving
 - `src/evaluate.py`: final test evaluation for logistic regression and its baselines.
 - `requirements.txt`: Python dependencies.
 
@@ -80,12 +80,14 @@ Match/event IDs, outcome, and StatsBomb xG are excluded from model inputs.
 
 ## Train and Validate
 
-Logistic Regression, Neural Networks, and XGBoost models were used to achieve this task. The following instructions describe the steps to train and validate each model.  
+Logistic Regression, Neural Networks, and XGBoost models were used to achieve this task. The following instructions describe the steps to train and validate each model.
 
 Downloaded/processed data, virtual environments, logs, and generated artifacts
 are excluded by `.gitignore`; rerun the commands to regenerate them.
 The result summary above remains in version control.
+
 ### Logistic Regression
+
 Default run:
 
 ```bash
@@ -176,6 +178,8 @@ The neural run saves `neural_model.pt`, `neural_scaler.pkl`,
 For Windows PowerShell, enter the command on one line or use PowerShell's
 backtick for line continuation.
 
+NOTE: While random seeds are kept the same throughout runs, slight differences in training and validation losses can occur with different compute environments.
+
 ### XGBoost
 
 Run the XGBoost hyperparameter search from the repository root:
@@ -221,11 +225,10 @@ cross-entropy was **0.263035** at boosting round 740. The training loss at this 
 logistic-regression and StatsBomb validation losses were **0.266354** and
 **0.264980**. The XGBoost model incurs lower validation loss than both models.
 
-The XGBoost run saves `xgboost.joblib`, 
+The XGBoost run saves `xgboost.joblib`,
 `xgboost_search_results.csv`, `xgboost_training_config.json`,
-`xgboost_training_history.csv`, and `xgboost_training_loss.png`. 
+`xgboost_training_history.csv`, and `xgboost_training_loss.png`.
  The command above also saves `xgboost_training_run.log`.
-
 
 ## Preliminary validation results
 
@@ -239,7 +242,7 @@ contributor's laptop; runtime varies by environment.
 | Majority class | 3.025423 | 3.016689 |
 | Constant training goal probability | 0.345455 | 0.344793 |
 | Selected logistic regression | 0.269440 | 0.266354 |
-| Selected neural network | 0.263856 | 0.264268 |
+| Selected neural network | 0.264061 | 0.264268 |
 | Selected XGBoost | 0.256809 | 0.263035 |
 | Supplied StatsBomb xG | ? | 0.264980 |
 
@@ -253,7 +256,7 @@ Blank hyperparameters for baselines mean they are not applicable.
 
 ## Final Evaluation on Test Set
 
-Before evaluating the test set, ensure pre processing is complete and the training 
+Before evaluating the test set, ensure pre processing is complete and the training
 stage is complete. The `artifacts/` directory must be populated
 accordingly. To run the evaluation:
 
@@ -263,7 +266,7 @@ Default run:
 python src/evaluate.py
 ```
 
-This tests the trained logistic regression model side by side with all of the 
+This tests the trained logistic regression model side by side with all of the
 baselines. The following tables summarize the results:
 
 *Loss Function Results for Trained LR Model and each Baseline*
@@ -297,33 +300,33 @@ baselines. The following tables summarize the results:
 | Constant training goal probability | 23.1730 | 22.2663 | 
 | Supplied StatsBomb xG | 0.72280 | -0.50102 |
 
-As can be observed by the cross entropy loss values, all trained models vastly outperform 
-the majority and constant probability baselines. The LR model incurs slightly greater loss than the Supplied StatsBomb xG model. This is reasonable since this model is highly optimized with XGBoost techniques instead of a simple LR model. However, our trained XGBoost model results in a marginally less loss, but a marginally higher brier score than the StatsBomb xG baseline. This suggests that these models perform relatively similarly. 
+As can be observed by the cross entropy loss values, all trained models vastly outperform
+the majority and constant probability baselines. The LR model incurs slightly greater loss than the Supplied StatsBomb xG model. This is reasonable since this model is highly optimized with XGBoost techniques instead of a simple LR model. However, our trained XGBoost model results in a marginally less loss, but a marginally higher brier score than the StatsBomb xG baseline. This suggests that these models perform relatively similarly.
 
 A similar observation
 can be made from the percent improvements: the logistic regression model is performing
-very slightly worse than the StatsBomb model. The ROC-AUC score indicates that the two 
+very slightly worse than the StatsBomb model. The ROC-AUC score indicates that the two
 constant probability baselines are essentially predicting probabilities randomly. The higher
 values for this score suggest that for both the other models, 81% of the time they predict
-a higher expected goal probability, it is actually turning into a goal. This figure is 
-generally good, and since our model is close to the baseline, it further reaffirms it is 
+a higher expected goal probability, it is actually turning into a goal. This figure is
+generally good, and since our model is close to the baseline, it further reaffirms it is
 performing well. The XGBoost model has a 0.3% higher ROC AUC score than the StatsBomb baseline, so overall the XGBoost model performs better in 2/3 metrics. But since all these values are extremely close, it is insufficient to conclude that the XGBoost model is better than the StatsBomb baseline. It is more accurate to say that these models are of an equal standard. This makes sense as the StatsBomb model also uses XGBoost at its core.
 
-For the trained LR and XGBoost models, there are no significant differences in the loss measured during the 
-validation and test stages (both validation and test datasets were roughly equal in data 
+For the trained LR and XGBoost models, there are no significant differences in the loss measured during the
+validation and test stages (both validation and test datasets were roughly equal in data
 points), further suggesting that the models are generalizing quite well.
 
 From the generated calibration curves, the quantile graph suggests that most chances
-are assigned probabilities between 0-0.3. All models demonstrate relatively good 
+are assigned probabilities between 0-0.3. All models demonstrate relatively good
 calibration within this range, with their predictions remaining close to the ideal diagonal.
-Therefore, the prediction is very close to the observed goal frequency for this range. 
-As the probability gets higher, both models become a lot more erratic in the uniform graph 
-due to less training data being available for these chances, making the prediction a lot more 
+Therefore, the prediction is very close to the observed goal frequency for this range.
+As the probability gets higher, both models become a lot more erratic in the uniform graph
+due to less training data being available for these chances, making the prediction a lot more
 sensitive to individual outcomes in the training data instead of providing a general result. The XGBoost model is less erratic which is indicative of the model's boosting behaviour that corrects unsure predictions from previous trees.
 
 Therefore, the trained LR, XGBoost models are quite a powerful model overall. When compared
-to an industry standard tool like the StatsBomb xG predictor, LR performs nearly as well. On the other hand, the trained XGBoost model performs to a similar caliber as StatsBomb, if not better. 
-This is shown by its comparable cross entropy losses, Brier Scores, ROC AUC Scores, and calibration. 
+to an industry standard tool like the StatsBomb xG predictor, LR performs nearly as well. On the other hand, the trained XGBoost model performs to a similar caliber as StatsBomb, if not better.
+This is shown by its comparable cross entropy losses, Brier Scores, ROC AUC Scores, and calibration.
 
 After the evaluation completes, `artifacts/` also contains:
 
