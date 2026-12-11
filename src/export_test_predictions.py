@@ -1,5 +1,5 @@
-# Saves every test shot's predicted xG from each trained model into one CSV for error analysis.
-# Run after training all models. Uses the same models and test set as evaluate.py.
+# Saves every test shot's predicted xG from each trained model into one CSV for error analysis
+# Run after training all models. Uses the same models and test set as evaluate.py
 
 from pathlib import Path
 

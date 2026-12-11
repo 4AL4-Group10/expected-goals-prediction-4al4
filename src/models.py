@@ -13,7 +13,7 @@ class LogisticRegression:
         self.X = None
         self.X_scaled = None
         self.y = None
-        # Learned values are populated by fit once the feature count is known.
+        # Learned values are populated by fit once the feature count is known
         self.mean = None
         self.std = None
         self.w = None
@@ -24,7 +24,7 @@ class LogisticRegression:
         self.X = np.asarray(X, dtype=float)
         self.y = np.asarray(y, dtype=float)
         
-        # Estimate scaling from training data only; constant columns stay zero.
+        # Estimate scaling from training data only; constant columns stay zero
         self.mean = self.X.mean(axis=0)
         self.std = self.X.std(axis=0)
         self.std[self.std == 0] = 1.0
@@ -148,7 +148,7 @@ class ConstantBaseline:
         return p
     
     def cross_entropy(self, X, y):
-        # Clip hard baseline probabilities so log(0) stays finite.
+        # Clip hard baseline probabilities so log(0) stays finite
         p = np.clip(self.predict_probability(X), 1e-12, 1 - 1e-12)
         y = np.asarray(y)
         return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
