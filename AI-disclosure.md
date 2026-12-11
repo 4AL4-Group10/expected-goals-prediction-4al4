@@ -1,4 +1,5 @@
 ## data_processing.py
+
 1. 1 query used to understand how the StatsBomb data is organised and what a shot event contains
 2. 3 queries used to understand what format the data needs to be in for model training and to figure out model features and inputs
 3. 1 query used to help explore the data and find unusual or missing values
@@ -16,12 +17,15 @@
 15. 1 query used to help check that the output was correct
 
 ## models.py
+
 1. 1 query used to help determine the best baselines to use in addition to the StatsBomb xG baseline
 2. 2 queries used to help create class structures for the Logistic Regression and Constant Baseline classes before using Tutorial 3 techniques to implement fitting and prediction
 3. 2 queries used to fix a few issues, including using correct operators (e.g. @ instead of *) and ensuring the standard deviation could not be 0
 4. 2 queries used to re-implement the same cross-entropy formula for the constant baselines, ensuring a log(0) operation is not possible
+5. 1 query used to determine the best way to make hidden layers tunable with ModuleList
 
-## train.py
+## train_logistic.py
+
 1. 1 query used to help ensure proper filtering in the data splitting part of the script and formatting based on split
 2. 2 queries used to help break the training down into modules/parts
 3. 3 queries used to help organise records for all models across search_hyperparameters and compare_baselines
@@ -30,7 +34,15 @@
 6. 2 queries used to help with results saving and determining the best way to store data in tabular form in CSV and with joblib
 7. 2 queries used to help determine and build a graph representing training cross-entropy over a given number of epochs
 
+## train_neural.py
+1. 1 query to help point out that BCEWithLogitsLoss is better option since provides greater stability. Also, mentioned extra step of adding sigmoid in evaluate function since the outputs are raw logits.
+2. 3 queries to help with setting up the best configuration for early stopping for neural networks and epoch output formatting as well as history dictionary definition.
+3. 4 queries to help with formatting of dictionaries and several bugs in hyperparameter search.
+4. 2 queries to help set up saving models as .pt files and scaler as .pkl
+5. 3 queries to help with properly setting up main with error handling and determining what the parser should container.
+
 ## evaluate.py
+
 1. 3 queries used to summarise and interpret the pre-processing code and training code
 2. 5 queries used to help recreate the test data set from the output artifacts of train.py and to explain what some lines of code do
 3. 1 query used to retrieve the StatsBomb xG from the original processed dataset
@@ -39,13 +51,16 @@
 6. 2 queries used to review the corresponding README entry for evaluation to ensure all conclusions made sense
 
 ## Introduction
+
 1. 2 queries used to request wording and formatting feedback for revision
 
 ## Related Work
+
 1. 1 query used to understand the bibliography structure of the code and how to use it
 2. 2 queries used to request formatted citations for all of the sources used
 
 ## Dataset
+
 1. 1 query used to understand what item 1 asks for in the Dataset section
 2. 1 query used to understand how StatsBomb collects its data and the terms for using it
 3. 2 queries used to help write a script to count the matches, competitions and shots in the dataset
@@ -58,6 +73,7 @@
 10. 1 query used to check the dataset numbers against the preprocessing output
 
 ## Results and Evaluation
+
 1. 1 query used to understand what item 5 asks for in the Results and Evaluation section
 2. 1 query used to understand how the train, validation and test split should be done
 3. 1 query used to understand whether cross-validation is needed for a dataset this size
@@ -69,6 +85,7 @@
 9. 1 query used to help create the results table in LaTeX
 
 ## Implementation
+
 1. 4 queries used to provide the equations needed to explain the section and have them returned in LaTeX form
 2. 1 query used to check whether any important equations were missed for a logistic regression model with SGD
 3. 1 query used to decide whether to denote each row with the subscript i or keep the notation general
@@ -76,5 +93,9 @@
 5. 1 query used to phrase the element-wise operation detail correctly
 6. 1 query used to fix the phrasing of the hyperparameters shown, especially the sentence on sampling learning rates
 7. 1 query used to format the figure and table with the necessary details
+8. 1 query to help find articles for XGBoost and Random Forest in addition to their citations in ACL format
+9. 1 query listing all desired equations needed in latex format
+10. 2 queries to give brief explannations based on the papers what the important features and optimizers for each are
+11. 4 queries to fix phrasing and consistency errors
 
 99 queries \* 4.32 g c02 emission = 427.68g c02 emission

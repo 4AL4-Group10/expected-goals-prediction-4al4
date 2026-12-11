@@ -74,7 +74,9 @@ and batch size, add `--neurons-per-layer 64 32`. Neural-network artifacts,
 including the training/validation loss plot, are saved in `artifacts/` with
 `neural_` filename prefixes. This script uses the same match-level
 split and selects settings by validation loss; it does not evaluate the test
-split.
+split. NOTE: While random seeds are kept the same throughout runs, slight 
+differences in training and validation losses can occur with different compute 
+environments.
 
 In PowerShell, enter each training command on one line, or use the PowerShell
 backtick for line continuation instead of Bash's `\`.
