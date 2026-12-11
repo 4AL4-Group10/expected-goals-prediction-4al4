@@ -1,5 +1,3 @@
-# Train a random forest with a random hyperparameter search and reserve test matches for evaluation.
-
 import argparse
 import json
 import time
@@ -16,8 +14,8 @@ from train_logistic import prepare_data
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parent
 
-# Options the random search picks from.
-# Small leaves memorise single shots and give 0/1 probabilities, so larger leaves are included.
+# Options the random search picks from
+# Small leaves memorise single shots and give 0/1 probabilities, so larger leaves are included
 SEARCH_SPACE = {
     "n_estimators": [200, 300, 500],
     "max_depth": [8, 12, 16, 20, None],
@@ -33,7 +31,7 @@ def search_hyperparameters(X_train, y_train, X_val, y_val, n_trials, seed):
 
     for trial_id in range(1, n_trials + 1):
         settings = {name: options[search_rng.integers(len(options))] for name, options in SEARCH_SPACE.items()}
-        # numpy returns its own number types, convert them back so they save cleanly to json
+        # numpy returns its own number types -> converting them back so they save cleanly to json
         settings = {k: (v.item() if hasattr(v, "item") else v) for k, v in settings.items()}
 
         start = time.time()
@@ -99,8 +97,7 @@ def plot_feature_importances(importances, output, top_n=15):
 
 
 def loss_by_number_of_trees(model, X_train, y_train, X_val, y_val):
-    # A random forest has no epochs. Its prediction is the average of its trees,
-    # so the closest thing to a training curve is the loss as trees are added one at a time.
+    # RF has no epochs so its prediction is the average of its trees, so the closest thing to a training curve is the loss as trees are added one at a time
     def running_losses(X, y):
         X = np.asarray(X, dtype=float)
         y = np.asarray(y, dtype=float)

@@ -23,9 +23,10 @@
 3. 2 queries used to fix a few issues, including using correct operators (e.g. @ instead of *) and ensuring the standard deviation could not be 0
 4. 2 queries used to re-implement the same cross-entropy formula for the constant baselines, ensuring a log(0) operation is not possible
 5. 1 query used to determine the best way to make hidden layers tunable with ModuleList
+6. 3 queries used to help write a RandomForestModel class with the same predict_probability and cross_entropy methods as the other models
+7. 2 queries used to understand why the predicted probabilities need to be clipped before taking the log in cross-entropy
 
 ## train_logistic.py
-
 1. 1 query used to help ensure proper filtering in the data splitting part of the script and formatting based on split
 2. 2 queries used to help break the training down into modules/parts
 3. 3 queries used to help organise records for all models across search_hyperparameters and compare_baselines
@@ -49,6 +50,33 @@
 4. 1 query used to help output calibration curves and loss results as a .csv
 5. 3 queries used to get the loss formula for the Brier score and how to get ROC-AUC and the calibration curve with sklearn
 6. 2 queries used to review the corresponding README entry for evaluation to ensure all conclusions made sense
+7. 2 queries used to understand how the extendable evaluation code loads models and where new models should be added
+8. 2 queries used to help load the neural network, which is saved as PyTorch weights and a scaler instead of a .joblib file, so it works with the same evaluation functions
+9. 1 query used to check that every model is evaluated on the same test matches with the same metrics
+10. 1 query used to compare the new results against the earlier runs to make sure they matched
+11. 1 query to fix bug where models with varying APIs to predict probability were causing attribute errors during evaluation
+
+## train_random_forest.py
+1. 1 query used to understand how a random forest works
+2. 4 queries used to help plan how to structure the script so it follows the same layout as train_logistic.py and reuses the same match split
+3. 2 queries used to understand which random forest hyperparameters matter most (number of trees, max depth, min samples per leaf, features per split) and choose ranges for the random search
+4. 1 query used to understand why very small leaves give probabilities of exactly 0 or 1 and why the search should be scored on validation cross-entropy instead of accuracy
+5. 5 queries to help build out functions necessary to follow the structure layout and understanding their importance and how they fit in with the structure of the code as well as work in conjunction for the random forest model
+6. 1 query used to help save the selected model, search results, config and feature importances in the same format as the other models
+7. 2 queries used to understand how to make a training and validation loss graph for a random forest when there are no epochs, and how to plot loss against the number of trees
+8. 1 query used to check that the selected settings and losses were reproducible with seed 42
+
+## train_xgboost.py
+
+1. 1 query used to get a summary of how one would go about using the xgboost python library to train an xgboost model
+2. 4 queries to understand all of the hyperparameter functions, and get recommendations for default values to try for each
+3. 2 queries to get complete code to add parser arguments for each hyperparameter
+4. 2 queries to understand what the history returned by xgboost is and what its model.fit syntax is 
+5. 1 query to build a save results method similar to that in train_logistic.py  
+
+## export_test_predictions.py
+1. 2 queries to understand what data the error analysis section would need
+2. 1 query to help save every test shot's details and each model's predicted xG into one CSV
 
 ## Introduction
 
@@ -83,6 +111,9 @@
 7. 2 queries used to help interpret the test results and compare our model to StatsBomb's xG
 8. 1 query used to understand what the calibration curves show and why the high xG bins are noisy
 9. 1 query used to help create the results table in LaTeX
+10. 1 query used to help calculate the number of matches, shots and goals in each split and make the latex table
+11. 1 query used to understand what the calibration curves show for the new models and their significance
+12. 1 query used to help update the results table in LaTeX with the new models
 
 ## Implementation
 
@@ -98,4 +129,7 @@
 10. 2 queries to give brief explannations based on the papers what the important features and optimizers for each are
 11. 4 queries to fix phrasing and consistency errors
 
-99 queries \* 4.32 g c02 emission = 427.68g c02 emission
+## Error Analysis
+1. 1 query giving it the write up for this section and getting feedback on it
+
+145 queries \* 4.32 g CO2 emission = 574.56 g CO2 emission

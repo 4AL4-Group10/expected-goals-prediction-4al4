@@ -105,19 +105,22 @@ A different approach to predicting xG is to analyze the possible sequence of eve
 
 \section{Dataset}
 % You should write about your dataset here, following the guidelines regarding item 1. This section may be 0.5-1 pages. Depending on your specific dataset, you may want to include subsections for the preprocessing, annotation, etc.
+
+The dataset and preprocessing have not changed since the progress report and every model is trained on the same processed data.
+
 \subsection{StatsBomb Open Data}
 The dataset used in this project is \href{https://github.com/hudl/open-data}{StatsBomb Open Data} which is a free public collection of soccer event data hosted on GitHub. The dataset was collected via StatsBomb analysts going through match footage and tagging every action involving the ball (i.e. what happened, where it happened on the pitch and when it happened). Each match is stored as its own JSON file exported from the StatsBomb API. The data extraction process did not require web scraping or API access as the data is openly available. As a result, we cloned the repository directly and use the data under the StatsBomb Public Data User Agreement.
 The current release of the dataset has 4,235 matches. These matches come from 24 men's and women's competitions, including the top five European leagues, international tournaments and the FA Women's Super League.
 
 \subsection{Labelling}
-Each match file has around 3,500 events, with only roughly around 25 of them being shots. Every shot comes with an outcome recorded by StatsBomb, which can be Off Target, Blocked, Saved, Goal, Wayward, Post, Saved Off Target, or Saved to Post. We turned these outcomes into a binary label called \texttt{is\_goal}, which is 1 when the outcome is Goal and 0 for everything else. For the labelling process no manual annotation was done or needed as the labels come straight from what actually happened to each shot.
+Each match file has around 3,500 events, with only around 25 of them being shots. Every shot comes with an outcome recorded by StatsBomb, which can be Off Target, Blocked, Saved, Goal, Wayward, Post, Saved Off Target or Saved to Post. We turned these outcomes into a binary label called \texttt{is\_goal}, which is 1 when the outcome is Goal and 0 for everything else. For the labelling process no manual annotation was done or needed as the labels come straight from what actually happened to each shot.
 
 \subsection{Preprocessing}
 Our preprocessing script \texttt{data\_processing.py} goes through every match file and pulls out all 108,281 shots into a single table, with one row per shot. We removed 363 penalty shoot-out attempts because they are not part of regular play and so do not actually count towards the final score of the game. We also removed 7 shots that had a recorded location outside the $120\times80$ yard pitch. The resulting preprocessing left us with 107,911 shots in the final dataset.
-Additionally, StatsBomb only includes true or false details such as \textit{first\_time} when they are true, so any missing value we set to 0. The 1,065 shots without a freeze frame (snapshot of where every player was standing when the shot was taken) are all penalties and a few other frames do not show the goalkeeper. These cases were filled in with fixed values instead of averages so that no information from the test set could carry over into training, and a \texttt{has\_freeze\_frame} flag was added to mark the shots without a freeze frame. Any field that is only known after the ball is struck, like the outcome, where the shot ended up and StatsBomb's own xG value was left out of the model inputs since using it would give away the answer. Finally, the categorical details were one-hot encoded, giving 40 model inputs in total.
+Additionally, StatsBomb only includes true or false details such as \textit{first\_time} when they are true, so any missing value was set to 0. The 1,065 shots without a freeze frame (snapshot of where every player was standing when the shot was taken) are all penalties and a few other frames do not show the goalkeeper. These cases were filled in with fixed values instead of averages so that no information from the test set could carry over into training, and a \texttt{has\_freeze\_frame} flag was added to mark the shots without a freeze frame. Any field that is only known after the ball is struck, like the outcome, where the shot ended up and StatsBomb's own xG value, was left out of the model inputs since using it would give away the answer. Finally, the categorical details were one-hot encoded, giving 40 model inputs in total.
 
 \subsection{Properties}
-The final dataset has 107,911 shots. From the cumulative shot data 11,838 shots (11.0\%) are goals. Table~\ref{tab:dataset} shows that the chance of scoring drops quickly as the distance from goal increases and shots with no defender in the way are scored 2.6X as often as shots with at least one defender blocking the path.
+The final dataset has 107,911 shots. From the cumulative shot data 11,838 shots (11.0\%) are goals. Table~\ref{tab:dataset} shows that the chance of scoring drops quickly as the distance from goal increases and shots with no defender in the way are scored 2.6x as often as shots with at least one defender blocking the path.
 
 \begin{table}[h]
   \centering
@@ -142,17 +145,19 @@ The final dataset has 107,911 shots. From the cumulative shot data 11,838 shots 
     \hline
   \end{tabular}
   \caption{\label{tab:dataset}
-    Goal rate by shot type, distance to goal, and whether an outfield defender is standing between the shooter and the goal.}
+    Goal rate by shot type, distance to goal and whether an outfield defender is standing between the shooter and the goal.}
 \end{table}
 
 \section{Features}
 
-The raw data was available as JSON files in an open Github repository. This repository was cloned and pre-processed into a .csv file that could be loaded and input to our training code. From the raw feature set, each categorical feature was converted into a one hot vector (i.e. \texttt{body\_part}, \texttt{technique}, \texttt{shot\_type}, \texttt{play\_pattern}, \texttt{under\_pressure}). All studies agreed that shot distance and angle were the most important parameters \citep{Fairchild2018, Bandara2024, Appiah2026}. Therefore, feature engineering was done to convert the shot (x,y) coordinates to a distance and an angle. Feature engineering was also done to extract the number of defenders blocking a shot. The dataset provides all nearby players and their positions, so if a player appeared within the triangle between the ball and both goal posts, they were considered to be in the way. The goalkeeper’s distance from the goal was also calculated as a feature to investigate. If they were too close to the goal, they are worse at closing down the shot angle but standing too far leaves the net wide open. Therefore, this feature was also looked into. No feature augmentation was done due to the large size of the dataset. Only shot events were picked out of the available pass, control, dribble, foul, and defensive events since those details do not directly affect the shot. However, future investigations might be done to analyze how these build-up features may affect the goal scoring probability. 
+The raw data was available as JSON files in an open Github repository. This repository was cloned and pre-processed into a .csv file that could be loaded and input to our training code. From the raw feature set, each categorical feature was converted into a one hot vector (i.e. \texttt{body\_part}, \texttt{technique}, \texttt{shot\_type}, \texttt{play\_pattern}). All studies agreed that shot distance and angle were the most important parameters \citep{Fairchild2018, Bandara2024, Appiah2026}. Therefore, feature engineering was done to convert the shot (x,y) coordinates to a distance and an angle. Feature engineering was also done to extract the number of defenders blocking a shot. The dataset provides all nearby players and their positions, so if a player appeared within the triangle between the ball and both goal posts, they were considered to be in the way. The goalkeeper’s distance from the goal was also calculated as a feature to investigate. If they were too close to the goal, they are worse at closing down the shot angle but standing too far leaves the net wide open. Therefore, this feature was also looked into. No feature augmentation was done due to the large size of the dataset. Only shot events were picked out of the available pass, control, dribble, foul, and defensive events since those details do not directly affect the shot. 
+
+This same feature set is used for the neural network, XGBoost, and RF models added during the final report. However, future investigations might be done to analyze how these build-up features may affect the goal scoring probability. 
 
 
 \begin{table}[H]
 \centering
-\caption{Features Used in the Logistic Regression Model}
+\caption{Features Used in All Trained Models (i.e. LR, Neural Network, XGBoost, RF)}
 \label{tab:model_features}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -356,71 +361,108 @@ StatsBomb xG & --- & 0.264980 \\
 
 All four trained models have lower validation cross-entropy than the majority-class and constant-probability baselines. The neural network, XGBoost, and random forest also have slightly lower validation loss than the supplied StatsBomb xG values.
 
- \section{Results and Evaluation}
-  \label{sec:results}
+\section{Results and Evaluation}
+\label{sec:results}
 
-  \subsection{Evaluation Strategy}
+\subsection{Evaluation Strategy}
 
-  The dataset was split into training, validation and test sets using a 70/15/15 split. The split was done by match, so all shots from the same match end up in the
-  same set. This stops information from the test set leaking into training, since shots from the same match share the same teams and game situation. This gave 75,429
-  training shots, 16,148 validation shots and 16,334 test shots. The validation set was used to choose the hyperparameters and the test set was only used once for
-  the final evaluation. Cross-validation was not used since the validation set is large enough to give a reliable estimate.
+The dataset was split into training, validation and test sets using a 70/15/15 split. The split was done by match, so all shots from the same match end up in the same set. This stops information from the test set leaking into training, since shots from the same match share the same teams and game situation. Every model uses the exact same split so that the results are directly comparable. As shown in Table~\ref{tab:splits}, the goal rate is close to 11\% in all three sets, so the label distribution is consistent across the split. The validation set was used to choose the hyperparameters for each model and the test set was only used once for the final evaluation. Cross-validation was not used since the validation set is large enough to give a reliable estimate.
 
-  \subsection{Metrics}
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \hline
+    \textbf{Split} & \textbf{Matches} & \textbf{Shots} & \textbf{Goals} & \textbf{Goal rate} \\
+    \hline
+    Training   & 2,964 & 75,429 & 8,259 & 10.9\% \\
+    Validation & 635   & 16,148 & 1,763 & 10.9\% \\
+    Test       & 636   & 16,334 & 1,816 & 11.1\% \\
+    \hline
+  \end{tabular}
+  \caption{\label{tab:splits}
+    Size and label distribution of each split.}
+\end{table}
 
-  Only around 11\% of shots are goals, so a model that always predicts no goal would already be 89\% accurate. Because of this, accuracy is not used. Instead, we
-  evaluate the predicted probabilities with four metrics. Cross-entropy is the main metric since it is the loss the model is trained on. The Brier score is the
-  average squared difference between the predicted probability and the actual outcome. ROC-AUC measures how well the model ranks goals above non-goals, where 0.5
-  means no better than chance. Calibration curves with 25 bins check whether shots given an xG of 0.3 actually go in about 30\% of the time.
+\subsection{Metrics}
 
-  \subsection{Baselines}
+Only around 11\% of shots are goals, so a model that always predicts no goal would already be 89\% accurate. Because of this, accuracy is not used. Instead, we evaluate the predicted probabilities with four metrics. Cross-entropy is the main metric since it is the loss the models are trained on. The Brier score is the average squared difference between the predicted probability and the actual outcome. ROC-AUC measures how well a model ranks goals above non-goals, where 0.5 means no better than chance. Calibration curves with 25 bins check whether shots given an xG of 0.3 actually go in about 30\% of the time.
 
-  The majority vote baseline always predicts no goal. The constant-probability baseline gives every shot the goal rate of the training set. We also compare against
-  StatsBomb's own xG values as an industry reference.
+These metrics from the progress report were still adequate for the final models. Using the same four metrics for every model also made it easy to compare the new models directly against logistic regression and the baselines.
 
-  \subsection{Results}
+\subsection{Baselines}
 
-  \begin{table}[h]
-    \centering
-    \small
-    \begin{tabular}{lrrr}
-      \hline
-      \textbf{Model} & \textbf{CE} & \textbf{Brier} & \textbf{AUC} \\
-      \hline
-      Majority vote        & 3.0720 & 0.1112 & 0.5000 \\
-      Constant probability & 0.3490 & 0.0988 & 0.5000 \\
-      Logistic regression  & 0.2704 & 0.0772 & 0.8167 \\
-      StatsBomb xG         & 0.2701 & 0.0764 & 0.8173 \\
-      \hline
-    \end{tabular}
-    \caption{\label{tab:test-results}
-      Test set cross-entropy, Brier score and ROC-AUC for each model.}
-  \end{table}
+The majority vote baseline always predicts no goal. The constant-probability baseline gives every shot the goal rate of the training set. We also compare against StatsBomb's own xG values as an industry reference.
 
-  As seen in Table~\ref{tab:test-results}, logistic regression clearly beats both baselines. It lowers the cross-entropy by 22.5\% and the Brier score by 21.8\%
-  compared to the constant-probability baseline. Both baselines have an AUC of 0.5000 since they give every shot the same value. Our model is only 0.1\% worse than
-  StatsBomb's xG in cross-entropy and about 1\% worse in Brier score, with a negligible difference AUC of 0.0006. The test cross-entropy of 0.270 is close to the validation
-  cross-entropy of 0.266, so the model generalizes well to unseen matches. The calibration curves show both models are well calibrated below an xG of 0.3, which
-  covers about 92\% of test shots. Above that the curves are noisier since there are few high xG shots.
+\subsection{Results}
 
-  \begin{figure}[h]
-    \centering
-    \includegraphics[width=\columnwidth]{uniform_datapoints_calibration_curve.png}
-    \caption{Calibration curve (25 bins, uniform strategy) for logistic regression and StatsBomb xG models against perfect calibration.}
-    \label{fig:uniform-calibration}
-  \end{figure}
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \hline
+    \textbf{Model} & \textbf{CE} & \textbf{Brier} & \textbf{AUC} \\
+    \hline
+    Majority vote        & 3.0720 & 0.1112 & 0.5000 \\
+    Constant probability & 0.3490 & 0.0988 & 0.5000 \\
+    Logistic regression  & 0.2704 & 0.0772 & 0.8167 \\
+    Neural network       & 0.2705 & 0.0773 & 0.8161 \\
+    Random forest        & 0.2693 & 0.0771 & 0.8173 \\
+    XGBoost              & 0.2681 & 0.0768 & 0.8201 \\
+    StatsBomb xG         & 0.2701 & 0.0764 & 0.8173 \\
+    \hline
+  \end{tabular}
+  \caption{\label{tab:test-results}
+    Test set cross-entropy, Brier score and ROC-AUC for each model.}
+\end{table}
 
-\section{Feedback and Plans}
+As seen in Table~\ref{tab:test-results}, all of our trained models clearly beat both baselines, lowering the cross-entropy by about 22.5\% to 23.2\% compared to the constant-probability baseline. Both baselines have an AUC of 0.5000 since they give every shot the same value. XGBoost is the best performing model among all models with a test cross-entropy of 0.2681 and an AUC of 0.8201, which are both better than StatsBomb's 0.2701 and 0.8173. Random forest comes second with a cross-entropy of 0.2693. The neural network had a low validation cross-entropy of 0.2643 but did not carry this over to the test set, where it scored 0.2705 and was almost identical to logistic regression. StatsBomb still has the best Brier score at 0.0764, with XGBoost the closest of our models at 0.0768.
 
-\textbf{Consulted TA:} Shreya
+The differences between the trained models are small. XGBoost lowers the cross-entropy by 0.0023 compared to logistic regression, while random forest lowers it by 0.0011 and the neural network is almost the same. Since all of our models are within 0.003 of each other, switching between them only gave small improvements on our data. The calibration curves in Figure~\ref{fig:uniform-calibration} show all models are well calibrated below an xG of 0.3, which covers about 92\% of test shots. Above that the curves are noisier since there are few high xG shots.
 
-The TA discussion was used to discuss the current state of our logistic regression model and our next steps for improving it. To start, we described to her the problem, our feature engineering, and pre-processing steps with reference to related work. She agreed that the set of features we had so far made sense and that LR was a suitable baseline model since we were predicting a probability. 
+\section{Error Analysis}
 
-Since our dataset also includes the official StatsBomb expected goal prediction, we also showed her our evaluated validation and test set losses for both models. In all cases (e.g. Cross-Entropy Loss, Brier Score, ROC-AUC), our model performed between 0.1 - 1.1 percent worse than the optimized industry standard StatsBomb predictions. Therefore she suggested that it may be difficult to further fine tune this model and it may be a good idea to try a different model to make up the remainder of the loss. She noted that if our research says that professional companies all use XGBoost, it is a good idea for us to try implementing an XGBoost model of our own. Another related study also indicates that MLP performed better than LR during their testing, so we could also try that as well. 
+The errors for each model are examined by looking at the shape of their uniform and quantile calibration curves (See Figures~\ref{fig:uniform-calibration} and \ref{fig:quantile-calibration}).
+  
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\columnwidth]{uniform_datapoints_calibration_curve.png}
+  \caption{Calibration curve (25 bins, uniform strategy) for all 4 implemented models and StatsBomb xG baseline against perfect calibration.}
+  \label{fig:uniform-calibration}
+\end{figure}
 
-If we still want to stick with the LR model, she suggested that there may be other feature engineering or interesting features we could investigate. For example, instead of just using the feature $distance$, we could also give it a $distance^2$ to represent if it is exponentially harder to score from further away than from close to the net. 
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\columnwidth]{quantile_datapoints_calibration_curve.png}
+  \caption{Calibration curve (25 bins, quantile strategy) for all 4 implemented models and StatsBomb xG baseline against perfect calibration.}
+  \label{fig:quantile-calibration}
+\end{figure}
 
-Moving forward, our plan is to first try some polynomial scaled features to further reduce our loss with the LR model. Since this model is already implemented, it will be reasonably easy to make and test this change. The overall training and evaluation process also took less time than we each anticipated, so for the coming weeks, we intend to try a larger variety of models including XGBoost, Neural Networks, and Random Forest. Most of the pre-processing and evaluation can be directly reused, so we can better focus our efforts on training and testing new models.
+
+The uniform curve splits up data into evenly spaced predicted probability buckets, whereas the quantile curve splits them up by the number of data points per bucket. Assuming 100 shots with 25 bins, the first point in a uniform curve plots the average probabilities for all shots assigned 0.00-0.04 xG, whereas the quantile one takes the first 4 ordered data points and plots using their average probabilities. Given a perfect model, the curves would follow the brown dotted calibration line exactly; that is, for each probability bucket, the average expected goal probability would be the same as the proportion of those shots that actually result in goals. 
+
+Looking at the uniform curves between the predicted probability range of 0-0.4, all 5 models (4 Trained Models + StatsBomb Baseline) are close to the perfect calibration line. This implies they are generally reasonable predictions, and all models are good at predicting xG within this range. However, at higher probability ranges, the models become more erratic. This behaviour can be justified using the quantile graph: since 24 of the 25 bins appear below 0.4 xG, it implies that about 96% of chances within the data are below this figure. This means that just 4% of the data is being used for those high xG chances, leading to sparse training at these ranges, and higher sensitivity to individual points. 
+
+From the uniform curves, it can be observed that at lower ranges (0-0.4 xG), LR and Neural Networks perform the best and show the most consistent calibration. This is likely due to a greater reliance on linearly predictable features like distance and angle. However at higher ranges, LR performs much worse while Neural Networks get slightly worse as well, suggesting there is a much greater dependence on non-linear features instead than there is at lower ranges. 
+
+For low xG predictions, XGBoost and RF deviate a bit more than the earlier models from perfect calibration. This is likely because as XGBoost learns new trees to adjust previous mistakes (at high xG ranges), these weighted adjustments apply to all predictions and might offset the previously well calibrated predictions (at low xG ranges). For RF, some trees may hide features resulting in good calibration at low probabilities, resulting in a slightly worse average prediction. However, the compensation for improving later predictions greatly offsets the minor inaccuracies added at lower ranges. As a result, they are marginally worse than LR and Neural Networks at low xG predictions but significantly better calibrated for higher xG predictions. 
+
+Considering these patterns, a stacked ensemble network of the 4 trained models could improve performance even more. The ensemble would learn weights that bias the predictions of certain models based on varying input conditions (See Figure \ref{fig:stacked-model}). This way it could leverage LR at lower probabilities, prefer the bagging and boosting models at high probabilities, and use the neural network as a strong middleground at all times.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\columnwidth]{4AL3_ProposedNewModel.png}
+  \caption{Proposed stacked model where inputs are fed to all 4 models (LR, Neural Network, XGBoost, RF). Each model outputs its own xG prediction, which are then fed as inputs to a second layer along with the original features. The goal for this layer is to learn a gating network that is a function of the original features. This way, the better model is weighted more depending on the circumstances.}
+  \label{fig:stacked-model}
+\end{figure}
+
+\section{Progress}
+
+In the progress report, we planned to move forward with two approaches. The first was to try polynomial features such as $distance^2$ with the logistic regression model. The second was to try a wider range of models, including XGBoost, neural networks and random forest, while reusing the same preprocessing and evaluation code.
+
+We followed through on the second part of the plan. A feedforward neural network and a random forest were both trained on the same 40 features and the same match split as logistic regression, and so was an XGBoost model. Because the preprocessing and the split were shared, each new model only needed its own training script, which made the comparison between models fair. The evaluation was also extended so that every model is tested on the same held-out matches with the same metrics.
+
+We decided to omit our plan to do the approach for the polynomial features and chose to prioritize the new models instead. Random forest, XGBoost and the neural network can learn non-linear relationships such as the effect of distance on their own and logistic regression already uses both the distance and angle of each shot, so polynomial features would not have made much of a difference.
 
 \section*{Team Contributions}
 
@@ -430,7 +472,7 @@ Moving forward, our plan is to first try some polynomial scaled features to furt
 \noindent \textbf{Ali Zia (ziam8):} Completed the Dataset and Results and Evaluations sections of the report and implemented the data preprocessing code.
 
 \vspace{0.5em}
-\noindent \textbf{Gurmanjot Minhas (minhag7):} Completed the Related Work, Features, and Feedback and Plans sections of the report. I implemented the evaluation code to compute cross entropy loss, brier scores, ROC-AUC scores, and a calibration curve for our model and each baseline.
+\noindent \textbf{Gurmanjot Minhas (minhag7):} Completed the Related Work, Features, and Error Analysis sections of the report. I implemented the evaluation code to compute cross entropy loss, brier scores, ROC-AUC scores, and a calibration curve for our models and each baseline. I also wrote code to train the XGBoost model. 
 
 % Bibliography entries for the entire Anthology, followed by custom entries
 %\bibliography{custom,anthology-overleaf-1,anthology-overleaf-2}
