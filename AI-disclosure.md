@@ -132,4 +132,7 @@
 ## Error Analysis
 1. 1 query giving it the write up for this section and getting feedback on it
 
-145 queries \* 4.32 g CO2 emission = 574.56 g CO2 emission
+## Run Instructions and README Formatting
+1. 3 queries to help with Run Instruction and Readme Setup
+
+170 queries \* 4.32 g CO2 emission = 734.4 g CO2 emission
