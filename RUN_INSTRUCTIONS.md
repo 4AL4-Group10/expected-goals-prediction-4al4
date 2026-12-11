@@ -107,7 +107,22 @@ In PowerShell, enter each training command on one line, or use the PowerShell ba
 Run its final test evaluation only after training.
 
 
-## 6. Evaluate the Models
+## 6. Train the random forest
+
+```bash
+python -u src/train_random_forest.py \
+  --n-trials 20 \
+  --seed 42 \
+  2>&1 | tee artifacts/rf_training_run.log
+```
+The specified values above are defaults. The script runs a random search over the number of trees, maximum depth, minimum samples per leaf and features per split, and keeps the trial with the lowest validation cross-entropy. Random-forest artifacts, including the training/validation loss plot by number of trees and the feature importance plot, are saved in `artifacts/` with `rf_` filename prefixes, and the selected model is saved as `random_forest.joblib`. This script uses the same match-level split and selects settings by validation loss; it does not evaluate the test split.
+
+In PowerShell, enter each training command on one line, or use the PowerShell backtick for line continuation instead of Bash's \.
+
+Run its final test evaluation only after training.
+
+
+## 7. Evaluate the Models
 
 ```bash
 python src/evaluate.py
@@ -120,3 +135,14 @@ There will be 2 .csv files and 2 plots. The first csv file contains CE Loss, Bri
 * `eval_models_test_set_model_evaluations.csv`
 * `uniform_datapoints_calibration_curve.png`
 * `quantile_datapoints_calibration_curve.png`
+
+
+## 8. Export test predictions for error analysis
+
+Run this after all models are trained.
+
+```bash
+python src/export_test_predictions.py
+```
+
+This saves `test_predictions_all_models.csv` to `artifacts/`. It has one row per test shot with the shot details, the actual outcome and each model's predicted xG, using the same test split as `evaluate.py`.
