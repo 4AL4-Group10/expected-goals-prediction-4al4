@@ -23,7 +23,7 @@
 5. 3 queries used to help write a RandomForestModel class with the same predict_probability and cross_entropy methods as the other models
 6. 2 queries used to understand why the predicted probabilities need to be clipped before taking the log in cross-entropy
 
-## train.py
+## train_logistic.py
 1. 1 query used to help ensure proper filtering in the data splitting part of the script and formatting based on split
 2. 2 queries used to help break the training down into modules/parts
 3. 3 queries used to help organise records for all models across search_hyperparameters and compare_baselines
@@ -43,6 +43,7 @@
 8. 2 queries used to help load the neural network, which is saved as PyTorch weights and a scaler instead of a .joblib file, so it works with the same evaluation functions
 9. 1 query used to check that every model is evaluated on the same test matches with the same metrics
 10. 1 query used to compare the new results against the earlier runs to make sure they matched
+11. 1 query to fix bug where models with varying APIs to predict probability were causing attribute errors during evaluation
 
 ## train_random_forest.py
 1. 1 query used to understand how a random forest works
@@ -53,6 +54,14 @@
 6. 1 query used to help save the selected model, search results, config and feature importances in the same format as the other models
 7. 2 queries used to understand how to make a training and validation loss graph for a random forest when there are no epochs, and how to plot loss against the number of trees
 8. 1 query used to check that the selected settings and losses were reproducible with seed 42
+
+## train_xgboost.py
+
+1. 1 query used to get a summary of how one would go about using the xgboost python library to train an xgboost model
+2. 4 queries to understand all of the hyperparameter functions, and get recommendations for default values to try for each
+3. 2 queries to get complete code to add parser arguments for each hyperparameter
+4. 2 queries to understand what the history returned by xgboost is and what its model.fit syntax is 
+5. 1 query to build a save results method similar to that in train_logistic.py  
 
 ## export_test_predictions.py
 1. 2 queries to understand what data the error analysis section would need
@@ -100,4 +109,7 @@
 6. 1 query used to fix the phrasing of the hyperparameters shown, especially the sentence on sampling learning rates
 7. 1 query used to format the figure and table with the necessary details
 
-133 queries \* 4.32 g CO2 emission = 574.56 g CO2 emission
+## Error Analysis
+1. 1 query giving it the write up for this section and getting feedback on it
+
+145 queries \* 4.32 g CO2 emission = 574.56 g CO2 emission
