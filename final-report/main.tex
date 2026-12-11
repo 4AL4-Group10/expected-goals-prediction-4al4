@@ -149,12 +149,14 @@ The final dataset has 107,911 shots. From the cumulative shot data 11,838 shots 
 
 \section{Features}
 
-The raw data was available as JSON files in an open Github repository. This repository was cloned and pre-processed into a .csv file that could be loaded and input to our training code. From the raw feature set, each categorical feature was converted into a one hot vector (i.e. \texttt{body\_part}, \texttt{technique}, \texttt{shot\_type}, \texttt{play\_pattern}, \texttt{under\_pressure}). All studies agreed that shot distance and angle were the most important parameters \citep{Fairchild2018, Bandara2024, Appiah2026}. Therefore, feature engineering was done to convert the shot (x,y) coordinates to a distance and an angle. Feature engineering was also done to extract the number of defenders blocking a shot. The dataset provides all nearby players and their positions, so if a player appeared within the triangle between the ball and both goal posts, they were considered to be in the way. The goalkeeper’s distance from the goal was also calculated as a feature to investigate. If they were too close to the goal, they are worse at closing down the shot angle but standing too far leaves the net wide open. Therefore, this feature was also looked into. No feature augmentation was done due to the large size of the dataset. Only shot events were picked out of the available pass, control, dribble, foul, and defensive events since those details do not directly affect the shot. However, future investigations might be done to analyze how these build-up features may affect the goal scoring probability. 
+The raw data was available as JSON files in an open Github repository. This repository was cloned and pre-processed into a .csv file that could be loaded and input to our training code. From the raw feature set, each categorical feature was converted into a one hot vector (i.e. \texttt{body\_part}, \texttt{technique}, \texttt{shot\_type}, \texttt{play\_pattern}). All studies agreed that shot distance and angle were the most important parameters \citep{Fairchild2018, Bandara2024, Appiah2026}. Therefore, feature engineering was done to convert the shot (x,y) coordinates to a distance and an angle. Feature engineering was also done to extract the number of defenders blocking a shot. The dataset provides all nearby players and their positions, so if a player appeared within the triangle between the ball and both goal posts, they were considered to be in the way. The goalkeeper’s distance from the goal was also calculated as a feature to investigate. If they were too close to the goal, they are worse at closing down the shot angle but standing too far leaves the net wide open. Therefore, this feature was also looked into. No feature augmentation was done due to the large size of the dataset. Only shot events were picked out of the available pass, control, dribble, foul, and defensive events since those details do not directly affect the shot. 
+
+This same feature set is used for the neural network, XGBoost, and RF models added during the final report. However, future investigations might be done to analyze how these build-up features may affect the goal scoring probability. 
 
 
 \begin{table}[H]
 \centering
-\caption{Features Used in the Logistic Regression Model}
+\caption{Features Used in All Trained Models (i.e. LR, Neural Network, XGBoost, RF)}
 \label{tab:model_features}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -336,22 +338,6 @@ As seen in Table~\ref{tab:test-results}, all of our trained models clearly beat 
 
 The differences between the trained models are small. XGBoost lowers the cross-entropy by 0.0023 compared to logistic regression, while random forest lowers it by 0.0011 and the neural network is almost the same. Since all of our models are within 0.003 of each other, switching between them only gave small improvements on our data. The calibration curves in Figure~\ref{fig:uniform-calibration} show all models are well calibrated below an xG of 0.3, which covers about 92\% of test shots. Above that the curves are noisier since there are few high xG shots.
 
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=\columnwidth]{uniform_datapoints_calibration_curve.png}
-  \caption{Calibration curves (25 bins, uniform strategy) on the test set for each trained model and StatsBomb xG against perfect calibration.}
-  \label{fig:uniform-calibration}
-\end{figure}
-
-\section{Progress}
-
-In the progress report, we planned to move forward with two approaches. The first was to try polynomial features such as $distance^2$ with the logistic regression model. The second was to try a wider range of models, including XGBoost, neural networks and random forest, while reusing the same preprocessing and evaluation code.
-
-We followed through on the second part of the plan. A feedforward neural network and a random forest were both trained on the same 40 features and the same match split as logistic regression, and so was an XGBoost model. Because the preprocessing and the split were shared, each new model only needed its own training script, which made the comparison between models fair. The evaluation was also extended so that every model is tested on the same held-out matches with the same metrics.
-
-We decided to omit our plan to do the approach for the polynomial features and chose to prioritize the new models instead. Random forest, XGBoost and the neural network can learn non-linear relationships such as the effect of distance on their own and logistic regression already uses both the distance and angle of each shot, so polynomial features would not have made much of a difference.
-
-
 \section{Error Analysis}
 
 The errors for each model are examined by looking at the shape of their uniform and quantile calibration curves (See Figures~\ref{fig:uniform-calibration} and \ref{fig:quantile-calibration}).
@@ -387,6 +373,14 @@ Considering these patterns, a stacked ensemble network of the 4 trained models c
   \caption{Proposed stacked model where inputs are fed to all 4 models (LR, Neural Network, XGBoost, RF). Each model outputs its own xG prediction, which are then fed as inputs to a second layer along with the original features. The goal for this layer is to learn a gating network that is a function of the original features. This way, the better model is weighted more depending on the circumstances.}
   \label{fig:stacked-model}
 \end{figure}
+
+\section{Progress}
+
+In the progress report, we planned to move forward with two approaches. The first was to try polynomial features such as $distance^2$ with the logistic regression model. The second was to try a wider range of models, including XGBoost, neural networks and random forest, while reusing the same preprocessing and evaluation code.
+
+We followed through on the second part of the plan. A feedforward neural network and a random forest were both trained on the same 40 features and the same match split as logistic regression, and so was an XGBoost model. Because the preprocessing and the split were shared, each new model only needed its own training script, which made the comparison between models fair. The evaluation was also extended so that every model is tested on the same held-out matches with the same metrics.
+
+We decided to omit our plan to do the approach for the polynomial features and chose to prioritize the new models instead. Random forest, XGBoost and the neural network can learn non-linear relationships such as the effect of distance on their own and logistic regression already uses both the distance and angle of each shot, so polynomial features would not have made much of a difference.
 
 \section*{Team Contributions}
 
