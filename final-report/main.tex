@@ -365,7 +365,7 @@ StatsBomb xG & --- & 0.264980 \\
 \label{tab:validation-loss}
 \end{table}
 
-All four trained models have lower validation cross-entropy than the majority-class and constant-probability baselines. The neural network, XGBoost, and random forest also have slightly lower validation loss than the supplied StatsBomb xG values.
+All four trained models have lower validation cross-entropy than the majority-class and constant-probability baselines. The neural network, XGBoost, and random forest also have slightly lower validation loss than the supplied StatsBomb xG values. They also achieve slightly lower validation cross-entropy losses than our original trained Logistic Regression model likely due to their enhanced ability to learn nonlinear combinations of features and how features interact together. All results are still quite close showing that all models perform well for this use case, especially when compared to the official Statsbomb xG model.
 
 \section{Results and Evaluation}
 \label{sec:results}
@@ -447,7 +447,7 @@ The errors for each model are examined by looking at the shape of their uniform 
 
 The uniform curve splits up data into evenly spaced predicted probability buckets, whereas the quantile curve splits them up by the number of data points per bucket. Assuming 100 shots with 25 bins, the first point in a uniform curve plots the average probabilities for all shots assigned 0.00-0.04 xG, whereas the quantile one takes the first 4 ordered data points and plots using their average probabilities. Given a perfect model, the curves would follow the brown dotted calibration line exactly; that is, for each probability bucket, the average expected goal probability would be the same as the proportion of those shots that actually result in goals. 
 
-Looking at the uniform curves between the predicted probability range of 0-0.4, all 5 models (4 Trained Models + StatsBomb Baseline) are close to the perfect calibration line. This implies they are generally reasonable predictions, and all models are good at predicting xG within this range. However, at higher probability ranges, the models become more erratic. This behaviour can be justified using the quantile graph: since 24 of the 25 bins appear below 0.4 xG, it implies that about 96% of chances within the data are below this figure. This means that just 4% of the data is being used for those high xG chances, leading to sparse training at these ranges, and higher sensitivity to individual points. 
+Looking at the uniform curves between the predicted probability range of 0-0.4, all 5 models (4 Trained Models + StatsBomb Baseline) are close to the perfect calibration line. This implies they are generally reasonable predictions, and all models are good at predicting xG within this range. However, at higher probability ranges, the models become more erratic. This behaviour can be justified using the quantile graph: since 24 of the 25 bins appear below 0.4 xG, it implies that about 96\% of chances within the data are below this figure. This means that just 4\% of the data is being used for those high xG chances, leading to sparse training at these ranges, and higher sensitivity to individual points. 
 
 From the uniform curves, it can be observed that at lower ranges (0-0.4 xG), LR and Neural Networks perform the best and show the most consistent calibration. This is likely due to a greater reliance on linearly predictable features like distance and angle. However at higher ranges, LR performs much worse while Neural Networks get slightly worse as well, suggesting there is a much greater dependence on non-linear features instead than there is at lower ranges. 
 
@@ -468,7 +468,7 @@ In the progress report, we planned to move forward with two approaches. The firs
 
 We followed through on the second part of the plan. A feedforward neural network, XGBoost, and random forest were all trained on the same 40 features and match split as logistic regression. Because the preprocessing and the split were shared, each new model only needed its own training script, which made the comparison between models fair. The evaluation was also extended so that every model is tested on the same held-out matches with the same metrics.
 
-We decided to omit our plan to do the approach for the polynomial features and chose to prioritize the new models instead. Random forest, XGBoost and the neural network can learn non-linear relationships such as the effect of distance on their own and logistic regression already uses both the distance and angle of each shot, so polynomial features would not have made much of a difference.
+We decided to omit our plan to do the approach for the polynomial features and chose to prioritize the new models instead. Random forest, XGBoost and the neural network can learn non-linear relationships such as the effect of distance on their own, so polynomial features in LR would not have made much of a difference.
 
 \section*{Team Contributions}
 

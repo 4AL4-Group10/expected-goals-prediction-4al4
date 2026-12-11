@@ -12,7 +12,7 @@ are saved under `artifacts/`.
 - `src/train_logistic.py`: match-based splitting, logistic-regression hyperparameter search, validation comparison, and saving.
 - `src/train_neural.py`: neural-network hyperparameter search, validation-based early stopping, and saving.
 - `src/train_xgboost.py`: xgboost hyperparameter search, validation based boosting rounds, and saving
-- `src/evaluate.py`: final test evaluation for logistic regression and its baselines.
+- `src/evaluate.py`: final test evaluation for the trained models and baselines.
 - `requirements.txt`: Python dependencies.
 
 Run commands from the repository root. All training scripts use the same
@@ -167,8 +167,9 @@ The recorded 10-trial search selected trial 9: one hidden layer with 32 neurons,
 learning rate 0.0012857886092104667, and batch size 512. Its lowest validation
 cross-entropy was **0.264268** at epoch 20. For comparison, the recorded
 logistic-regression and StatsBomb validation losses were **0.266354** and
-**0.264980**. This is a small validation improvement; the neural network has
-not yet been evaluated on the held-out test split.
+**0.264980**. This is a small validation improvement. On the held-out test
+split, the neural network scored **0.2705** cross-entropy, **0.0773** Brier,
+and **0.8161** ROC-AUC, nearly matching logistic regression.
 
 The neural run saves `neural_model.pt`, `neural_scaler.pkl`,
 `neural_search_results.csv`, `neural_training_config.json`,
@@ -266,16 +267,18 @@ Default run:
 python src/evaluate.py
 ```
 
-This tests the trained logistic regression model side by side with all of the
-baselines. The following tables summarize the results:
+This tests the trained models side by side with the baselines. The following
+tables summarize the results:
 
-*Loss Function Results for Trained LR Model and each Baseline*
+*Test results for trained models and baselines*
+
 | Model/Reference | Test Cross-Entropy | Test Brier Score | Test ROC-AUC Score |
 | --- | ---: | ---: | ---: |
 | Majority class | 3.07199 | 0.111179 | 0.5 |
 | Constant training goal probability | 0.348988 | 0.098821 | 0.5|
 | Selected logistic regression | 0.270382 | 0.077240 | 0.816711|
-| Selected neural network | - | - | - |
+| Selected neural network | 0.2705 | 0.0773 | 0.8161 |
+| Selected random forest | 0.2693 | 0.0771 | 0.8173 |
 | Selected XGBoost | 0.268117 | 0.076817 | 0.820094|
 | Supplied StatsBomb xG | 0.270069 | 0.076434 | 0.817325|
 
@@ -286,12 +289,21 @@ baselines. The following tables summarize the results:
 | Constant training goal probability | 22.5239 | 21.8387 | 
 | Supplied StatsBomb xG | -0.11598 | -1.05390 |
 
-*Percentage Improvement in Scores for Trained Neural Network Model vs each Baseline*
+*Approximate percentage improvement for the trained neural network, calculated from the rounded test scores above*
+
 | Model/Reference | Test CE Loss Improvement (%) | Test Brier Score Improvement (%) |
 | --- | ---: | ---: |
-| Majority class | - | - | 
-| Constant training goal probability | - | - | 
-| Supplied StatsBomb xG | - | - |
+| Majority class | 91.1944 | 30.43 |
+| Constant training goal probability | 22.49 | 21.73 |
+| Supplied StatsBomb xG | -0.16 | -1.20 |
+
+*Approximate percentage improvement for the trained random forest, calculated from the rounded test scores above*
+
+| Model/Reference | Test CE Loss Improvement (%) | Test Brier Score Improvement (%) |
+| --- | ---: | ---: |
+| Majority class | 91.23445 | 30.678 |
+| Constant training goal probability | 22.84059 | 22.00951 |
+| Supplied StatsBomb xG | 0.293244 | -0.83307 |
 
 *Percentage Improvement in Scores for Trained XGBoost Model vs each Baseline*
 | Model/Reference | Test CE Loss Improvement (%) | Test Brier Score Improvement (%) |
