@@ -132,4 +132,4 @@
 ## Error Analysis
 1. 1 query giving it the write up for this section and getting feedback on it
 
-145 queries \* 4.32 g CO2 emission = 574.56 g CO2 emission
+167 queries \* 4.32 g CO2 emission = 721.44 g CO2 emission
